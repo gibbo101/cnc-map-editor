@@ -70,7 +70,8 @@ namespace MobiusCore.Tests
         [Fact]
         public void ANewBigMapNeedsAModThatDeclaresTheGrid()
         {
-            Assert.Throws<System.InvalidOperationException>(() => EditorHost.Shared.New(null, out _, bigGrid: true));
+            EditorSession vanilla = new EditorSession(TestPaths.GameDir, GameType.RedAlert, new string[0]);
+            Assert.Throws<System.InvalidOperationException>(() => vanilla.New(null, out _, bigGrid: true));
 
             EditorSession session = new EditorSession(TestPaths.GameDir, GameType.RedAlert, new[] { GridMod() });
             Assert.Equal("GridMod", session.BigGridMod);

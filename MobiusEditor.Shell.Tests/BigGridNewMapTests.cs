@@ -26,7 +26,7 @@ namespace MobiusEditor.Shell.Tests
         [Fact]
         public void WithoutTheDeclarationTheSizeStaysOnTheSmallGrid()
         {
-            using (MapDocument doc = new MapDocument(EditorHost.Shared))
+            using (MapDocument doc = new MapDocument(new EditorSession(TestPaths.GameDir, GameType.RedAlert, new string[0])))
             {
                 Assert.Equal(126, doc.MaxPlayableSize);
                 doc.NewMap("Temperate", new Size(200, 150));
