@@ -2481,7 +2481,7 @@ namespace MobiusEditor.RedAlert
                     Map.UnknownEntries.Add(new UnknownEntry("STRUCTURES", kvp.Key, kvp.Value, "unknown type " + tokens[1]));
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater && buildingType.ModSource == null)
+                if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Structure '{0}' is not available in the set theater; skipping.", buildingType.Name));
                     modified = true;
@@ -2666,7 +2666,7 @@ namespace MobiusEditor.RedAlert
                     modified = true;
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater && buildingType.ModSource == null)
+                if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Base rebuild entry {0} references structure '{1}' which is not available in the set theater; skipping.", key, buildingType.Name));
                     modified = true;
@@ -2828,8 +2828,7 @@ namespace MobiusEditor.RedAlert
                     modified = true;
                     continue;
                 }
-                // A mod's overlay may ship no art (its map's own picture draws it); only the game's own are dropped.
-                if (Globals.FilterTheaterObjects && !overlayType.ExistsInTheater && overlayType.ModSource == null)
+                if (Globals.FilterTheaterObjects && !overlayType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Overlay '{0}' is not available in the set theater; skipping.", overlayType.Name));
                     modified = true;
@@ -2889,8 +2888,7 @@ namespace MobiusEditor.RedAlert
                     modified = true;
                     continue;
                 }
-                // A mod's overlay may ship no art (its map's own picture draws it); only the game's own are dropped.
-                if (Globals.FilterTheaterObjects && !overlayType.ExistsInTheater && overlayType.ModSource == null)
+                if (Globals.FilterTheaterObjects && !overlayType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Overlay '{0}' is not available in the set theater; skipping.", overlayType.Name));
                     modified = true;
