@@ -17,7 +17,8 @@ namespace MobiusCore.Tests
         private const string Manifest = @"{ ""format"": 1, ""game_type"": ""RA"", ""houses"": [
             { ""name"": ""BadGuy"", ""unit_color"": ""BAD_UNIT"", ""building_color"": ""BAD_STRUCTURE"" },
             { ""name"": ""USSR"", ""unit_color"": ""TF_USSR"", ""building_color"": ""TF_USSR"", ""file_prefix"": ""TF"" },
-            { ""name"": ""Greece"", ""unit_color"": ""NO_SUCH_COLOR"" } ] }";
+            { ""name"": ""Greece"", ""unit_color"": ""NO_SUCH_COLOR"" },
+            { ""name"": ""England"", ""unit_color"": ""BAD_UNIT"", ""solo_only"": true } ] }";
 
         /// <summary>TF's own team colours, plus the three campaign ones copied from stock BAD.</summary>
         public static string HouseMod()
@@ -46,6 +47,7 @@ namespace MobiusCore.Tests
         {
             plugin.Map.Waypoints[0].Cell = plugin.Map.Metrics.GetCell(new System.Drawing.Point(plugin.Map.Bounds.Left + 2, plugin.Map.Bounds.Top + 2), out int a) ? a : 0;
             plugin.Map.Waypoints[1].Cell = plugin.Map.Metrics.GetCell(new System.Drawing.Point(plugin.Map.Bounds.Right - 2, plugin.Map.Bounds.Bottom - 2), out int b) ? b : 0;
+            plugin.Map.Waypoints.First(w => w.Flags.HasFlag(WaypointFlag.Home)).Cell = plugin.Map.Waypoints[0].Cell;
             string path = TestPaths.Output(Path.Combine("mod-houses", fileName));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             plugin.Save(path, FileType.INI);
@@ -99,6 +101,21 @@ namespace MobiusCore.Tests
             IGamePlugin reloaded = session.Load(SavedAs(plugin, "NOD01.INI"), out _);
             Unit unit = reloaded.Map.Technos.OfType<Unit>().Single().Occupier;
             Assert.Equal("BAD_UNIT", unit.House.UnitTeamColor);
+        }
+
+        [Fact]
+        public void ASoloOnlyColourAppliesOnlyToSinglePlayerMaps()
+        {
+            EditorSession session = Session();
+            IGamePlugin plugin = session.New(null, out _);
+            Assert.False(plugin.Map.BasicSection.SoloMission);
+            Assert.Equal("ENGLAND", House(plugin, "England").UnitTeamColor);
+            plugin.Map.BasicSection.SoloMission = true;
+            Assert.Equal("BAD_UNIT", House(plugin, "England").UnitTeamColor);
+            string solo = SavedAs(plugin, "ENG01.INI");
+            Assert.Equal("BAD_UNIT", House(session.Load(solo, out _), "England").UnitTeamColor);
+            plugin.Map.BasicSection.SoloMission = false;
+            Assert.Equal("ENGLAND", House(plugin, "England").UnitTeamColor);
         }
     }
 }

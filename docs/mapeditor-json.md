@@ -52,7 +52,7 @@ files. Templates on it save their ids straight into `[MapPack]`.
 
 ```json
 "houses": [ { "name": "BadGuy", "unit_color": "BAD_UNIT", "building_color": "BAD_STRUCTURE" },
-            { "name": "USSR", "unit_color": "TF_USSR", "building_color": "TF_USSR", "file_prefix": "TF" } ]
+            { "name": "USSR", "unit_color": "TF_USSR", "building_color": "TF_USSR", "file_prefix": "TF", "solo_only": true } ]
 ```
 
 Red Alert houses the mod's DLL repaints. `name` is the house as maps write it. `unit_color`
@@ -61,7 +61,8 @@ name from the mod's `Data/XML/CNCRATEAMCOLORS.XML`; give one or both. A missing
 `building_color` follows `unit_color`. A name the colour file doesn't define leaves that part of
 the house in its stock colour. With `file_prefix` the colours apply only to maps whose file
 name starts with it, ignoring case, as a DLL that repaints by mission does. A new map counts as
-unnamed until it is saved. The first mod to name a house wins.
+unnamed until it is saved. With `"solo_only": true` they apply only to single-player maps
+(`SoloMission`), and follow that flag as it changes. The first mod to name a house wins.
 
 ## Merge semantics
 

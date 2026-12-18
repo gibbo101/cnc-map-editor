@@ -121,14 +121,15 @@ namespace MobiusEditor.Headless
         public string SpawnerTerrain { get; set; }
     }
 
-    /// <summary>A house the mod's DLL repaints: team colour names from the mod's CNCRATEAMCOLORS.XML, applied
-    /// only on maps whose file name starts with FilePrefix when one is given.</summary>
+    /// <summary>A house the mod's DLL repaints: team colour names from the mod's CNCRATEAMCOLORS.XML, applied only
+    /// on maps whose file name starts with FilePrefix when one is given, and only on single-player maps when SoloOnly.</summary>
     public sealed class ManifestHouse
     {
         public string Name { get; set; }
         public string UnitColor { get; set; }
         public string BuildingColor { get; set; }
         public string FilePrefix { get; set; }
+        public bool SoloOnly { get; set; }
     }
 
     public sealed class ModManifest
@@ -310,6 +311,7 @@ namespace MobiusEditor.Headless
                 UnitColor = (string)o["unit_color"],
                 BuildingColor = (string)o["building_color"],
                 FilePrefix = (string)o["file_prefix"],
+                SoloOnly = (bool?)o["solo_only"] ?? false,
             };
             if (house.UnitColor == null && house.BuildingColor == null) throw new ArgumentException("a house needs a unit_color, a building_color or both");
             return house;

@@ -587,13 +587,21 @@ namespace MobiusEditor.RedAlert
             return houses;
         }
 
-        /// <summary>Paints each repainted house for a map saved as fileName (null for a new map), keeping stock colours the mod doesn't define.</summary>
+        private string modHouseFileName = "";
+
+        /// <summary>Paints each repainted house for a map saved as fileName (null for a new map, unchanged when omitted), keeping stock colours the mod doesn't define.</summary>
         private void ApplyModHouseColors(string fileName)
         {
-            string name = fileName == null ? "" : Path.GetFileName(fileName);
+            modHouseFileName = fileName == null ? "" : Path.GetFileName(fileName);
+            ApplyModHouseColors();
+        }
+
+        private void ApplyModHouseColors()
+        {
             foreach ((HouseType type, string unit, string building, ManifestHouse mod) in modHouses)
             {
-                bool applies = mod.FilePrefix == null || name.StartsWith(mod.FilePrefix, StringComparison.OrdinalIgnoreCase);
+                bool applies = (mod.FilePrefix == null || modHouseFileName.StartsWith(mod.FilePrefix, StringComparison.OrdinalIgnoreCase))
+                    && (!mod.SoloOnly || Map.BasicSection.SoloMission);
                 string modBuilding = mod.BuildingColor ?? mod.UnitColor;
                 type.SetTeamColors(applies && Defined(mod.UnitColor) ? mod.UnitColor : unit,
                     applies && Defined(modBuilding) ? modBuilding : building);
@@ -5867,6 +5875,7 @@ namespace MobiusEditor.RedAlert
                     break;
                 case "SoloMission":
                     Map.UpdateWaypoints();
+                    ApplyModHouseColors();
                     break;
             }
         }
