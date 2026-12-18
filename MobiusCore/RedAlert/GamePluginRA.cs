@@ -1349,7 +1349,9 @@ namespace MobiusEditor.RedAlert
         }
 
         /// <summary>First template ID of the Tiberian Factions TD-ported terrain range.</summary>
-        private const ushort TFTDTileIdFirst = 401;
+        /// <summary>Loading drops what the theatre can't draw only on the game's own theatres; a mod's DLL may draw more on its own.</summary>
+        private bool FilterTheaterObjects => Globals.FilterTheaterObjects && Map.Theater.ModSource == null;
+
 
         /// <summary>
         /// Loads the Tiberian Factions [TFTDTiles] side-channel: the authentic TD-tile layer that
@@ -1402,7 +1404,7 @@ namespace MobiusEditor.RedAlert
                         {
                             continue;
                         }
-                        if (!templateType.ExistsInTheater && Globals.FilterTheaterObjects)
+                        if (!templateType.ExistsInTheater && FilterTheaterObjects)
                         {
                             errors.Add(String.Format("TD template '{0}' at cell {1} [{2},{3}] is not available in the set theater; skipping.", templateType.Name.ToUpper(), cellNr, x, y));
                             modified = true;
@@ -1474,7 +1476,7 @@ namespace MobiusEditor.RedAlert
                                     oldClearCount++;
                                 }
                             }
-                            else if (Globals.FilterTheaterObjects)
+                            else if (FilterTheaterObjects)
                             {
                                 errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] is not available in the set theater; clearing.", templateType.Name.ToUpper(), cellNr, x, y));
                                 modified = true;
@@ -1712,7 +1714,7 @@ namespace MobiusEditor.RedAlert
                     Map.UnknownEntries.Add(new UnknownEntry("SMUDGE", kvp.Key, kvp.Value, "unknown type " + tokens[0]));
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && !smudgeType.ExistsInTheater)
+                if (FilterTheaterObjects && !smudgeType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Smudge '{0}' is not available in the set theater; skipping.", smudgeType.Name));
                     modified = true;
@@ -2412,7 +2414,7 @@ namespace MobiusEditor.RedAlert
                     Map.UnknownEntries.Add(new UnknownEntry("STRUCTURES", kvp.Key, kvp.Value, "unknown type " + tokens[1]));
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
+                if (FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Structure '{0}' is not available in the set theater; skipping.", buildingType.Name));
                     modified = true;
@@ -2597,7 +2599,7 @@ namespace MobiusEditor.RedAlert
                     modified = true;
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
+                if (FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Base rebuild entry {0} references structure '{1}' which is not available in the set theater; skipping.", key, buildingType.Name));
                     modified = true;
@@ -2682,7 +2684,7 @@ namespace MobiusEditor.RedAlert
                     Map.UnknownEntries.Add(new UnknownEntry("TERRAIN", kvp.Key, kvp.Value, "unknown type " + name));
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && !terrainType.ExistsInTheater)
+                if (FilterTheaterObjects && !terrainType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Terrain '{0}' is not available in the set theater; skipping.", terrainType.Name));
                     modified = true;
@@ -2759,7 +2761,7 @@ namespace MobiusEditor.RedAlert
                     modified = true;
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && !overlayType.ExistsInTheater)
+                if (FilterTheaterObjects && !overlayType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Overlay '{0}' is not available in the set theater; skipping.", overlayType.Name));
                     modified = true;
@@ -2819,7 +2821,7 @@ namespace MobiusEditor.RedAlert
                     modified = true;
                     continue;
                 }
-                if (Globals.FilterTheaterObjects && !overlayType.ExistsInTheater)
+                if (FilterTheaterObjects && !overlayType.ExistsInTheater)
                 {
                     errors.Add(String.Format("Overlay '{0}' is not available in the set theater; skipping.", overlayType.Name));
                     modified = true;

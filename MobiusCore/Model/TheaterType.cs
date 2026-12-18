@@ -38,6 +38,8 @@ namespace MobiusEditor.Model
         public bool IsClassicMixFound { get; set; }
         /// <summary>Used to store the status of the startup checks that see if the remastered tileset definition for this theater was found.</summary>
         public bool IsRemasterTilesetFound { get; set; }
+        /// <summary>The mod whose manifest adds this theatre; null for the game's own.</summary>
+        public string ModSource { get; set; }
 
         public IEnumerable<string> Tilesets { get; private set; }
 

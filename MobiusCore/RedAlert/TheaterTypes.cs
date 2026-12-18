@@ -50,9 +50,12 @@ namespace MobiusEditor.RedAlert
             List<TheaterType> modTheaters = new List<TheaterType>();
             if (Globals.TheModManifests.TryGetValue("RA", out IReadOnlyList<ModManifest> manifests))
             {
-                foreach (ManifestTheater mt in manifests.SelectMany(m => m.Theaters).Where(t => t.Tileset != null))
+                foreach (ModManifest manifest in manifests)
                 {
-                    if (!modTheaters.Any(t => t.ID == mt.Slot || t.Equals(mt.Name))) modTheaters.Add(ForMod(mt));
+                    foreach (ManifestTheater mt in manifest.Theaters.Where(t => t.Tileset != null))
+                    {
+                        if (!modTheaters.Any(t => t.ID == mt.Slot || t.Equals(mt.Name))) modTheaters.Add(ForMod(mt, manifest.ModName));
+                    }
                 }
             }
             return Types.Where(t => !modTheaters.Any(m => m.ID == t.ID || m.Equals(t.Name))).Concat(modTheaters).OrderBy(t => t.ID);
@@ -74,9 +77,9 @@ namespace MobiusEditor.RedAlert
         /// One instance per manifest entry, so a theatre stays the same object for the whole session.
         /// It borrows Red Alert temperate's classic files, as a DLL adding a theatre must for RA's own objects.
         /// </summary>
-        private static TheaterType ForMod(ManifestTheater mt)
+        private static TheaterType ForMod(ManifestTheater mt, string modName)
         {
-            return mt.Type ??= new TheaterType((sbyte)mt.Slot, mt.Name, "temperat", "tem", 1, true, mt.Tileset, commonTilesets);
+            return mt.Type ??= new TheaterType((sbyte)mt.Slot, mt.Name, "temperat", "tem", 1, true, mt.Tileset, commonTilesets) { ModSource = modName };
         }
     }
 }

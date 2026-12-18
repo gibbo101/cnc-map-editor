@@ -123,5 +123,14 @@ namespace MobiusCore.Tests
             var after = reloaded.Map.Templates.Select(c => (c.Cell, c.Value.Type.ID, c.Value.Icon)).ToArray();
             Assert.Equal(before, after);
         }
+
+        [Fact]
+        public void WhatTheEditorCannotDrawOnAModsTheatreStaysInTheMap()
+        {
+            EditorSession session = Session(TfWithTheaters());
+            IGamePlugin plugin = session.Load(Path.Combine(TestPaths.ModDir, "CCDATA", "TFTD901.INI"), out string[] errors);
+            Assert.DoesNotContain(errors, e => e.Contains("set theater"));
+            Assert.Equal(344, plugin.Map.Overlay.Count(c => c.Value?.Type.Name == "tib01"));
+        }
     }
 }
