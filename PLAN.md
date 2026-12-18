@@ -248,7 +248,39 @@ Wine.** It would not inform the native build at all, nothing is blocked today th
 would unblock (campaign authoring is deferred behind the AI milestone), and a working stopgap
 would only tempt the native editor to slip. Not part of the plan.
 
-## RESUME HERE (2026-11-24 — TS Theatres maps open; manual held until it all works)
+## RESUME HERE (2026-12-18 — TF campaigns begin; TD theatres open)
+
+**Shipped 2026-12-18:** the RA2 support is gone (7a2d69e; Luke: TF started RA2 again from
+scratch, and TF dropped its five RA2 manifest entries in 993ef7c89). TF's TD-art units draw
+from the base game's `TEXTURES_TD_SRGB.MEG` (627fe00), and new RA maps write `<none>` movies, as
+EA's maps do. Mod theatres (781bda7): the manifest's `theaters` (slot and name), the slot's tileset
+from the mod's `GameConstants_Mod.xml`, and template `art`. Templates save straight into `[MapPack]`;
+`[TFTDTiles]` is read but no longer written. On a mod theatre, load keeps what the editor can't draw
+(d0f38aa). The fork's TDBLOSSOM is 2x2 like TF's (362a325), and the TF oracles were regenerated.
+
+**Campaign litmus:** GDI 1 ("Stone from the Sky") is
+`~/Desktop/Tiberian Factions/campaigns/TFGDI01.INI`. It was written by a C# program over
+`MapDocument`, kept beside it in `tfgdi01-source/`. The CnC network session plays it through
+TF's mission carrier. Luke expects to restructure the story, now that missions are unlimited.
+
+**Open, in order:**
+1. TF applies the `editor_manifest.py` diff (`theaters` + `art`, sent 2026-12-18) on a branch;
+   merging it is Luke's call.
+2. TF sends the desert `terrain` section (T04, T09, T18, ROCK1-7).
+3. TIB01 and the blossom trees get art on the TD slots (TF's td-base-art.md build plan, steps
+   2 and 3). The editor draws them once TF's tilesets have them.
+4. Authoring gaps found building GDI 1:
+   - a GUI for house settings, theme, movies and the CarryOver/SkipScore flags;
+   - expander patterns for escort, arrival-win, convoy-lost and cell-trigger ambushes;
+   - `cncmap edit` placing units, buildings, waypoints and terrain;
+   - house display names.
+5. A manifest `houses` section for campaign colours. On hold until the CnC network session sends
+   the colour names and the campaign test. Luke's rules: in TF's own campaigns and any converted
+   Nod campaign, Nod has red buildings and white units, and the Soviets are orange; skirmish is
+   unchanged.
+6. The open items in the 2026-11-24 block below, and replacing the 31-map TF oracle pack.
+
+## Previous block (2026-11-24 — TS Theatres maps open; manual held until it all works)
 
 **Shipped 2026-11-24 (Luke: "go ahead, hold the manual till it's all working"):** unknown
 overlay ids survive a save and fail validate (0b13420); mods declare `overlays` in
