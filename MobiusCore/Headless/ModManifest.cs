@@ -121,6 +121,16 @@ namespace MobiusEditor.Headless
         public string SpawnerTerrain { get; set; }
     }
 
+    /// <summary>A house the mod's DLL repaints: team colour names from the mod's CNCRATEAMCOLORS.XML, applied
+    /// only on maps whose file name starts with FilePrefix when one is given.</summary>
+    public sealed class ManifestHouse
+    {
+        public string Name { get; set; }
+        public string UnitColor { get; set; }
+        public string BuildingColor { get; set; }
+        public string FilePrefix { get; set; }
+    }
+
     public sealed class ModManifest
     {
         public const string FileName = "mapeditor.json";
@@ -135,6 +145,7 @@ namespace MobiusEditor.Headless
         public List<ManifestOverlay> Overlays { get; } = new List<ManifestOverlay>();
         public List<ManifestResource> Resources { get; } = new List<ManifestResource>();
         public List<ManifestTheater> Theaters { get; } = new List<ManifestTheater>();
+        public List<ManifestHouse> Houses { get; } = new List<ManifestHouse>();
         /// <summary>The mod's DLL reads Red Alert maps on the 256 grid (NewINIFormat=4), so the editor may make them.</summary>
         public bool DeclaresBigGrid { get; private set; }
 
@@ -171,6 +182,7 @@ namespace MobiusEditor.Headless
             ParseEntries(root["overlays"], "overlay", modName, warnings, ParseOverlay, manifest.Overlays);
             ParseEntries(root["resources"], "resource", modName, warnings, ParseResource, manifest.Resources);
             ParseEntries(root["theaters"], "theater", modName, warnings, ParseTheater, manifest.Theaters);
+            ParseEntries(root["houses"], "house", modName, warnings, ParseHouse, manifest.Houses);
             if (root["map"] is JObject map)
             {
                 int? grid = (int?)map["grid"], iniFormat = (int?)map["ini_format"];
@@ -289,6 +301,19 @@ namespace MobiusEditor.Headless
             Mask = (string)o["mask"],
             Art = (string)o["art"],
         };
+
+        private static ManifestHouse ParseHouse(JObject o)
+        {
+            ManifestHouse house = new ManifestHouse
+            {
+                Name = Required<string>(o, "name"),
+                UnitColor = (string)o["unit_color"],
+                BuildingColor = (string)o["building_color"],
+                FilePrefix = (string)o["file_prefix"],
+            };
+            if (house.UnitColor == null && house.BuildingColor == null) throw new ArgumentException("a house needs a unit_color, a building_color or both");
+            return house;
+        }
 
         private static ManifestTheater ParseTheater(JObject o)
         {

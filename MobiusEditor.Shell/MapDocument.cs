@@ -1366,6 +1366,8 @@ namespace MobiusEditor.Shell
             string problems = Plugin.Validate(FileType.INI, false, false);
             if (!string.IsNullOrWhiteSpace(problems)) throw new InvalidOperationException(problems.Trim());
             Plugin.Save(path, FileType.INI);
+            // A mod may colour houses by the map's file name.
+            if (!string.Equals(System.IO.Path.GetFileName(Path), System.IO.Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)) InvalidateRenderCache();
             Path = path;
             Changed?.Invoke(this, EventArgs.Empty);
         }

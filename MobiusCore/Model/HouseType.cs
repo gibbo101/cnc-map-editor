@@ -75,6 +75,15 @@ namespace MobiusEditor.Model
         {
         }
 
+        /// <summary>A separate instance with the same identity, for colours one map may change.</summary>
+        public HouseType Clone() => new HouseType(ID, Name, nameId, Flags, UnitTeamColor, BuildingTeamColor, OutlineColor);
+
+        public void SetTeamColors(string unitTeamColor, string buildingTeamColor)
+        {
+            UnitTeamColor = unitTeamColor;
+            BuildingTeamColor = buildingTeamColor;
+        }
+
         public override bool Equals(object obj)
         {
             if (obj is HouseType house)

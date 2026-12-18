@@ -16,7 +16,7 @@ skip surfaces as a load warning (`cncmap validate`, `EditorSession.ManifestLoadW
 ```json
 { "format": 1, "game_type": "RA",
   "buildings": [ ... ], "units": [ ... ], "infantry": [ ... ], "templates": [ ... ],
-  "overlays": [ ... ], "resources": [ ... ], "theaters": [ ... ],
+  "overlays": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ],
   "map": { "grid": 256, "ini_format": 4 } }
 ```
 
@@ -47,6 +47,21 @@ slot's `<Tileset>` in `CNCRATheaterTilesets` in `Data/XML/GameConstants_Mod.xml`
 file leaves empty, or a mod without the file, drops the entry with a warning. A mod theatre
 replaces a built-in one with the same name or slot, and borrows Red Alert temperate's classic
 files. Templates on it save their ids straight into `[MapPack]`.
+
+## `houses`
+
+```json
+"houses": [ { "name": "BadGuy", "unit_color": "BAD_UNIT", "building_color": "BAD_STRUCTURE" },
+            { "name": "USSR", "unit_color": "TF_USSR", "building_color": "TF_USSR", "file_prefix": "TF" } ]
+```
+
+Red Alert houses the mod's DLL repaints. `name` is the house as maps write it. `unit_color`
+paints units, infantry and aircraft, and `building_color` paints buildings. Each is a team colour
+name from the mod's `Data/XML/CNCRATEAMCOLORS.XML`; give one or both. A missing
+`building_color` follows `unit_color`. A name the colour file doesn't define leaves that part of
+the house in its stock colour. With `file_prefix` the colours apply only to maps whose file
+name starts with it, ignoring case, as a DLL that repaints by mission does. A new map counts as
+unnamed until it is saved. The first mod to name a house wins.
 
 ## Merge semantics
 

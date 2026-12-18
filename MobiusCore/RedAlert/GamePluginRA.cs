@@ -566,8 +566,41 @@ namespace MobiusEditor.RedAlert
             Globals.TheTeamColorManager.Load(@"DATA\XML\CNCRATEAMCOLORS.XML");
             Globals.TheTeamColorManager.Load("palette.cps");
             AddTeamColorsRA(Globals.TheTeamColorManager);
+            ApplyModHouseColors(null);
             return errors;
         }
+
+        private readonly List<(HouseType Type, string Unit, string Building, ManifestHouse Mod)> modHouses = new List<(HouseType, string, string, ManifestHouse)>();
+
+        /// <summary>The houses with each one a loaded mod repaints replaced by this plugin's own copy; the first mod to name a house wins.</summary>
+        private IEnumerable<HouseType> ModHouses(IEnumerable<HouseType> stock)
+        {
+            List<ManifestHouse> declared = RaManifests().SelectMany(m => m.Houses).ToList();
+            List<HouseType> houses = new List<HouseType>();
+            foreach (HouseType house in stock)
+            {
+                ManifestHouse mod = declared.FirstOrDefault(h => house.Equals(h.Name));
+                HouseType own = mod == null ? house : house.Clone();
+                if (mod != null) modHouses.Add((own, house.UnitTeamColor, house.BuildingTeamColor, mod));
+                houses.Add(own);
+            }
+            return houses;
+        }
+
+        /// <summary>Paints each repainted house for a map saved as fileName (null for a new map), keeping stock colours the mod doesn't define.</summary>
+        private void ApplyModHouseColors(string fileName)
+        {
+            string name = fileName == null ? "" : Path.GetFileName(fileName);
+            foreach ((HouseType type, string unit, string building, ManifestHouse mod) in modHouses)
+            {
+                bool applies = mod.FilePrefix == null || name.StartsWith(mod.FilePrefix, StringComparison.OrdinalIgnoreCase);
+                string modBuilding = mod.BuildingColor ?? mod.UnitColor;
+                type.SetTeamColors(applies && Defined(mod.UnitColor) ? mod.UnitColor : unit,
+                    applies && Defined(modBuilding) ? modBuilding : building);
+            }
+        }
+
+        private static bool Defined(string teamColor) => teamColor != null && Globals.TheTeamColorManager[teamColor] != null;
 
         private static void AddTeamColorsRA(ITeamColorManager teamColorManager)
         {
@@ -619,7 +652,7 @@ namespace MobiusEditor.RedAlert
             movieTypes = movies.ToArray();
             BasicSection basicSection = new BasicSection();
             basicSection.SetDefault();
-            IEnumerable<HouseType> houseTypes = HouseTypes.GetTypes();
+            IEnumerable<HouseType> houseTypes = ModHouses(HouseTypes.GetTypes());
             basicSection.Player = houseTypes.Where(ht => !ht.IsSpecial).First().Name;
             basicSection.BasePlayer = HouseTypes.GetClassicOpposingPlayer(basicSection.Player);
             string[] cellEventTypes =
@@ -724,6 +757,7 @@ namespace MobiusEditor.RedAlert
                 ParseIniContent(ini, iniContent, errors);
                 tryCheckSingle = singlePlayRegex.IsMatch(Path.GetFileNameWithoutExtension(iniPath)) && !INITools.CheckForIniInfo(ini, "Basic", "SoloMission");
                 errors.AddRange(LoadINI(ini, tryCheckSingle, fileType == FileType.MIX, ref modified));
+                ApplyModHouseColors(loadPath);
                 if (modified)
                 {
                     this.Dirty = true;
@@ -3690,6 +3724,7 @@ namespace MobiusEditor.RedAlert
             {
                 return 0;
             }
+            ApplyModHouseColors(path);
             Encoding dos437 = Encoding.GetEncoding(437);
             Encoding utf8 = new UTF8Encoding(false, false);
             byte[] linebreak = utf8.GetBytes("\r\n");
