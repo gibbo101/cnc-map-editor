@@ -54,7 +54,8 @@ namespace MobiusEditor.RedAlert
         public override string ModIdentifier => "RA";
         public override string ModsToLoad => Properties.Settings.Default.ModsToLoadRA;
         public override string ModsToLoadSetting => "ModsToLoadRA";
-        public override string[] RemasterMegFiles => new string[] {"CONFIG.MEG", "TEXTURES_COMMON_SRGB.MEG", "TEXTURES_SRGB.MEG", "TEXTURES_RA_SRGB.MEG" };
+        // TD's textures too: a mod's RA tileset may name frames under Tiberian_Dawn\, which the launcher draws from there.
+        public override string[] RemasterMegFiles => new string[] {"CONFIG.MEG", "TEXTURES_COMMON_SRGB.MEG", "TEXTURES_SRGB.MEG", "TEXTURES_RA_SRGB.MEG", "TEXTURES_TD_SRGB.MEG" };
         public override string ClassicFolder => Properties.Settings.Default.ClassicPathRA;
         public override string ClassicFolderRemaster => "CNCDATA\\RED_ALERT";
         public override string ClassicFolderRemasterData => ClassicFolderRemaster + "\\AFTERMATH";
