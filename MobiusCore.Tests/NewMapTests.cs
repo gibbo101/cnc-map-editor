@@ -70,5 +70,19 @@ namespace MobiusCore.Tests
             IGamePlugin reloaded = session.Load(outPath, out _);
             Assert.Equal(plugin.Map.Theater.Name, reloaded.Map.Theater.Name);
         }
+
+        [Fact]
+        public void ANewRedAlertMapWritesNoMovieAsEasMapsDo()
+        {
+            IGamePlugin plugin = EditorHost.Shared.New("Temperate", out _);
+            PlaceStartWaypoints(plugin);
+            string outPath = TestPaths.Output("new-map-movies.ini");
+            plugin.Save(outPath, FileType.INI);
+            string[] lines = File.ReadAllLines(outPath);
+            foreach (string key in new[] { "Intro", "Brief", "Win", "Win2", "Win3", "Win4", "Lose", "Action" })
+            {
+                Assert.Contains(key + "=<none>", lines);
+            }
+        }
     }
 }

@@ -699,6 +699,8 @@ namespace MobiusEditor.RedAlert
                 ((BasicSection)Map.BasicSection).NewINIFormat = Map.Metrics.Width > Constants.MaxSize.Width ? Constants.BigGridIniFormat : 3;
                 Map.BasicSection.Player = Map.HouseTypes.FirstOrDefault()?.Name;
                 Map.BasicSection.Name = Constants.EmptyMapName;
+                BasicSection basic = (BasicSection)Map.BasicSection;
+                basic.Intro = basic.Brief = basic.Win = basic.Win2 = basic.Win3 = basic.Win4 = basic.Lose = basic.Action = movieEmpty;
                 UpdateBasePlayerHouse();
                 // Initialises rules.
                 ResetMissionRules(null);
