@@ -94,6 +94,20 @@ namespace MobiusEditor.Headless
         public string Lands { get; set; }
         /// <summary>Icon usage mask, '0' removes an icon; null = all icons in use.</summary>
         public string Mask { get; set; }
+        /// <summary>The tile name in a theatre's tileset, when it differs from the template's name.</summary>
+        public string Art { get; set; }
+    }
+
+    /// <summary>A theatre the mod's DLL adds: the name a map's Theater= key matches, and the launcher slot
+    /// whose terrain tileset draws it (CNCRATheaterTilesets in the mod's GameConstants_Mod.xml).</summary>
+    public sealed class ManifestTheater
+    {
+        public int Slot { get; set; }
+        public string Name { get; set; }
+        /// <summary>Resolved by the session from the mod's launcher data; null when the slot has none.</summary>
+        public string Tileset { get; set; }
+        /// <summary>The engine theatre built from this entry, once.</summary>
+        public Model.TheaterType Type { get; set; }
     }
 
     /// <summary>A harvestable resource flavor a mod supports: its overlay names and the
@@ -120,6 +134,7 @@ namespace MobiusEditor.Headless
         public List<ManifestTemplate> Templates { get; } = new List<ManifestTemplate>();
         public List<ManifestOverlay> Overlays { get; } = new List<ManifestOverlay>();
         public List<ManifestResource> Resources { get; } = new List<ManifestResource>();
+        public List<ManifestTheater> Theaters { get; } = new List<ManifestTheater>();
         /// <summary>The mod's DLL reads Red Alert maps on the 256 grid (NewINIFormat=4), so the editor may make them.</summary>
         public bool DeclaresBigGrid { get; private set; }
 
@@ -155,6 +170,7 @@ namespace MobiusEditor.Headless
             ParseEntries(root["templates"], "template", modName, warnings, ParseTemplate, manifest.Templates);
             ParseEntries(root["overlays"], "overlay", modName, warnings, ParseOverlay, manifest.Overlays);
             ParseEntries(root["resources"], "resource", modName, warnings, ParseResource, manifest.Resources);
+            ParseEntries(root["theaters"], "theater", modName, warnings, ParseTheater, manifest.Theaters);
             if (root["map"] is JObject map)
             {
                 int? grid = (int?)map["grid"], iniFormat = (int?)map["ini_format"];
@@ -271,7 +287,15 @@ namespace MobiusEditor.Headless
             Height = Required<int>(o, "height"),
             Lands = Required<string>(o, "lands"),
             Mask = (string)o["mask"],
+            Art = (string)o["art"],
         };
+
+        private static ManifestTheater ParseTheater(JObject o)
+        {
+            int slot = Required<int>(o, "slot");
+            if (slot < 3) throw new ArgumentException("slots 0 to 2 are the game's own theatres");
+            return new ManifestTheater { Slot = slot, Name = Required<string>(o, "name") };
+        }
 
         /// <summary>Every named entry carries text_id, display_name, or both; neither is an error.</summary>
         private static string TextIdOrDisplayName(JObject o)

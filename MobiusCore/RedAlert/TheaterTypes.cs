@@ -12,6 +12,7 @@
 // distributed with this program. You should have received a copy of the
 // GNU General Public License along with permitted additional restrictions
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
+using MobiusEditor.Headless;
 using MobiusEditor.Model;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,21 +44,39 @@ namespace MobiusEditor.RedAlert
                  select field.GetValue(null) as TheaterType).OrderBy(t => t.ID).ToArray();
         }
 
+        /// <summary>The game's theatres and those the active mods add; a mod's theatre replaces a built-in one with its name or slot.</summary>
         public static IEnumerable<TheaterType> GetAllTypes()
         {
-            return Types;
+            List<TheaterType> modTheaters = new List<TheaterType>();
+            if (Globals.TheModManifests.TryGetValue("RA", out IReadOnlyList<ModManifest> manifests))
+            {
+                foreach (ManifestTheater mt in manifests.SelectMany(m => m.Theaters).Where(t => t.Tileset != null))
+                {
+                    if (!modTheaters.Any(t => t.ID == mt.Slot || t.Equals(mt.Name))) modTheaters.Add(ForMod(mt));
+                }
+            }
+            return Types.Where(t => !modTheaters.Any(m => m.ID == t.ID || m.Equals(t.Name))).Concat(modTheaters).OrderBy(t => t.ID);
         }
 
         public static IEnumerable<TheaterType> GetTypes()
         {
             if (Globals.UseClassicFiles)
             {
-                return Types.Where(t => t.IsClassicMixFound);
+                return GetAllTypes().Where(t => t.IsClassicMixFound);
             }
             else
             {
-                return Types.Where(t => t.IsRemasterTilesetFound);
+                return GetAllTypes().Where(t => t.IsRemasterTilesetFound);
             }
+        }
+
+        /// <summary>
+        /// One instance per manifest entry, so a theatre stays the same object for the whole session.
+        /// It borrows Red Alert temperate's classic files, as a DLL adding a theatre must for RA's own objects.
+        /// </summary>
+        private static TheaterType ForMod(ManifestTheater mt)
+        {
+            return mt.Type ??= new TheaterType((sbyte)mt.Slot, mt.Name, "temperat", "tem", 1, true, mt.Tileset, commonTilesets);
         }
     }
 }

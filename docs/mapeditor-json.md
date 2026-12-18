@@ -16,7 +16,7 @@ skip surfaces as a load warning (`cncmap validate`, `EditorSession.ManifestLoadW
 ```json
 { "format": 1, "game_type": "RA",
   "buildings": [ ... ], "units": [ ... ], "infantry": [ ... ], "templates": [ ... ],
-  "overlays": [ ... ], "resources": [ ... ],
+  "overlays": [ ... ], "resources": [ ... ], "theaters": [ ... ],
   "map": { "grid": 256, "ini_format": 4 } }
 ```
 
@@ -33,6 +33,20 @@ is ignored with a warning. With it loaded, the editor makes new maps past 126 ce
 `cncmap info` lists the mod under `requires mods`. Format-4 maps open whether or not a mod
 declares the grid, but without one `validate` reports them as a problem: the stock game can't
 load them. Maps that fit the 128 grid stay format 3.
+
+## `theaters`
+
+```json
+"theaters": [ { "slot": 3, "name": "Desert" }, { "slot": 4, "name": "TDTemperate" }, { "slot": 5, "name": "Winter" } ]
+```
+
+Red Alert theatres the mod's DLL adds. `name` is what a map's `Theater=` key matches, without
+regard to case; `slot` is the theatre's number, 3 or above (0 to 2 are the game's own). The
+tileset that draws a slot comes from the mod's own launcher data, as it does in the game: the
+slot's `<Tileset>` in `CNCRATheaterTilesets` in `Data/XML/GameConstants_Mod.xml`. A slot that
+file leaves empty, or a mod without the file, drops the entry with a warning. A mod theatre
+replaces a built-in one with the same name or slot, and borrows Red Alert temperate's classic
+files. Templates on it save their ids straight into `[MapPack]`.
 
 ## Merge semantics
 
@@ -126,13 +140,14 @@ format 1): `remap_table`, `no_image_rule`.
 { "id": 401, "name": "tdsh1", "width": 3, "height": 3, "lands": "BBB BBB WWW", "mask": null }
 ```
 
-- `id` — the engine `TemplateType` id (TF's TD range starts at 401, which the `[TFTDTiles]`
-  save logic keys on). `width`/`height` — icons.
+- `id` — the engine `TemplateType` id (TF's TD range starts at 401). `width`/`height` — icons.
 - `lands` — one character per icon, rows separated by spaces: `C` clear, `B` beach, `I`
   rock, `R` road, `W` water, `V` river, `H` rough; `X` (filler) and any unknown character
   read as clear, characters beyond `width*height` are ignored — the editor's historical
   parse, which the TF generator relies on for a few damaged source strings.
 - `mask` — icon usage, `'0'` removes an icon, rows separated by spaces; `null` = all icons.
+- `art` — optional: the template's tile name in a theatre's tileset, when it differs from
+  `name` (a TD template the DLL sends as TD's own name: `tdsh17` draws as `sh17`).
 - **No theatre data**: availability is resolved at runtime from the tileset XML
   (`TemplateType.Init`), so a template exists exactly where the mod ships art for it.
 

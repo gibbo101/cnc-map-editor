@@ -1420,77 +1420,6 @@ namespace MobiusEditor.RedAlert
             }
         }
 
-        private Dictionary<ushort, TemplateType> tfTdFallbackMap;
-
-        /// <summary>
-        /// Maps a TD-ported template onto the vanilla RA template used as [MapPack] fallback:
-        /// strip the td/tdw name prefix and match a vanilla template by name, gated on identical
-        /// dimensions (mirrors the mod's td_map_to_ra.py transcoder). Null when there is no safe
-        /// fallback; the MapPack cell is then written clear.
-        /// </summary>
-        private TemplateType GetTFTDFallback(TemplateType tdType)
-        {
-            if (tfTdFallbackMap == null)
-            {
-                tfTdFallbackMap = new Dictionary<ushort, TemplateType>();
-                Dictionary<string, TemplateType> vanillaByName = new Dictionary<string, TemplateType>(StringComparer.OrdinalIgnoreCase);
-                List<TemplateType> tdTypes = new List<TemplateType>();
-                foreach (TemplateType tt in Map.TemplateTypes)
-                {
-                    if (tt.IsGroup)
-                    {
-                        continue;
-                    }
-                    if (tt.ID < TFTDTileIdFirst)
-                    {
-                        vanillaByName[tt.Name] = tt;
-                    }
-                    else
-                    {
-                        tdTypes.Add(tt);
-                    }
-                }
-                foreach (TemplateType tt in tdTypes)
-                {
-                    string name = tt.Name;
-                    TemplateType match = null;
-                    foreach (string prefix in new[] { "tdw", "td" })
-                    {
-                        if (name.Length <= prefix.Length || !name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        {
-                            continue;
-                        }
-                        string baseName = name.Substring(prefix.Length);
-                        if (!vanillaByName.TryGetValue(baseName, out TemplateType candidate))
-                        {
-                            // TD shores sh1..sh9 are named sh01..sh09 in RA.
-                            if (baseName.Length == 3 && baseName.StartsWith("sh", StringComparison.OrdinalIgnoreCase)
-                                && baseName[2] >= '1' && baseName[2] <= '9')
-                            {
-                                vanillaByName.TryGetValue("sh0" + baseName[2], out candidate);
-                            }
-                        }
-                        if (candidate != null
-                            && candidate.IconWidth == tt.IconWidth && candidate.IconHeight == tt.IconHeight
-                            && (candidate.Flags & (TemplateTypeFlag.Clear | TemplateTypeFlag.Group)) == TemplateTypeFlag.None)
-                        {
-                            match = candidate;
-                            break;
-                        }
-                    }
-                    if (match != null)
-                    {
-                        tfTdFallbackMap[tt.ID] = match;
-                    }
-                }
-            }
-            // Theater gate resolved live, not cached: the transcoder's fallback map is per-theatre,
-            // and e.g. Interior (the desert slot) has no shore/water templates at all — writing a
-            // temperate template id into an Interior MapPack would be invalid for vanilla clients.
-            return tfTdFallbackMap.TryGetValue(tdType.ID, out TemplateType fallback) && fallback.ExistsInTheater
-                ? fallback : null;
-        }
-
         private void LoadMapPack(INI ini, List<string> errors, ref bool modified)
         {
             INISection mapPackSection = ini.Sections.Extract("MapPack");
@@ -4359,40 +4288,16 @@ namespace MobiusEditor.RedAlert
 
         private void SaveMapPack(INI ini)
         {
-            // Cells carrying a Tiberian Factions TD template (id 401+) are split into two layers:
-            // [TFTDTiles] gets the authentic TD tile, [MapPack] gets a vanilla-safe fallback so the
-            // map stays loadable without the mod. Vanilla cells write 0xFFFF into TFTDTiles.
-            int tdCellCount = 0;
             using (MemoryStream stream = new MemoryStream())
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
-            using (MemoryStream tdStream = new MemoryStream())
-            using (BinaryWriter tdWriter = new BinaryWriter(tdStream, Encoding.UTF8, true))
             {
                 for (int y = 0; y < Map.Metrics.Height; ++y)
                 {
                     for (int x = 0; x < Map.Metrics.Width; ++x)
                     {
                         Template template = Map.Templates[y, x];
-                        if (template != null && (template.Type.Flags & TemplateTypeFlag.Clear) == TemplateTypeFlag.None)
-                        {
-                            if (template.Type.ID >= TFTDTileIdFirst)
-                            {
-                                tdCellCount++;
-                                tdWriter.Write((ushort)template.Type.ID);
-                                TemplateType fallback = GetTFTDFallback(template.Type);
-                                writer.Write(fallback != null ? (ushort)fallback.ID : UInt16.MaxValue);
-                            }
-                            else
-                            {
-                                tdWriter.Write(UInt16.MaxValue);
-                                writer.Write((ushort)template.Type.ID);
-                            }
-                        }
-                        else
-                        {
-                            tdWriter.Write(UInt16.MaxValue);
-                            writer.Write(UInt16.MaxValue);
-                        }
+                        bool placed = template != null && (template.Type.Flags & TemplateTypeFlag.Clear) == TemplateTypeFlag.None;
+                        writer.Write(placed ? (ushort)template.Type.ID : UInt16.MaxValue);
                     }
                 }
                 for (int y = 0; y < Map.Metrics.Height; ++y)
@@ -4400,34 +4305,13 @@ namespace MobiusEditor.RedAlert
                     for (int x = 0; x < Map.Metrics.Width; ++x)
                     {
                         Template template = Map.Templates[y, x];
-                        if (template != null && (template.Type.Flags & TemplateTypeFlag.Clear) == TemplateTypeFlag.None)
-                        {
-                            if (template.Type.ID >= TFTDTileIdFirst)
-                            {
-                                tdWriter.Write((byte)template.Icon);
-                                TemplateType fallback = GetTFTDFallback(template.Type);
-                                writer.Write(fallback != null ? (byte)template.Icon : (byte)0);
-                            }
-                            else
-                            {
-                                tdWriter.Write((byte)0);
-                                writer.Write((byte)template.Icon);
-                            }
-                        }
-                        else
-                        {
-                            tdWriter.Write((byte)0);
-                            writer.Write((byte)0);
-                        }
+                        bool placed = template != null && (template.Type.Flags & TemplateTypeFlag.Clear) == TemplateTypeFlag.None;
+                        writer.Write(placed ? (byte)template.Icon : (byte)0);
                     }
                 }
                 ini.Sections.Remove("MapPack");
                 INITools.CompressLCWSection(ini.Sections.Add("MapPack"), stream.ToArray());
                 ini.Sections.Remove("TFTDTiles");
-                if (tdCellCount > 0)
-                {
-                    INITools.CompressLCWSection(ini.Sections.Add("TFTDTiles"), tdStream.ToArray());
-                }
             }
         }
 

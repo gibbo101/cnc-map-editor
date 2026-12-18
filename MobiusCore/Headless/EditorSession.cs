@@ -52,6 +52,12 @@ namespace MobiusEditor.Headless
                     manifestWarnings.Add($"{mod.Name}: {ModManifest.FileName} is for {manifest.GameType}, this session is {manifestGame}; ignoring it.");
                     continue;
                 }
+                List<string> slotTilesets = LauncherTheaterTilesets(dir, mod.Name, manifestWarnings);
+                foreach (ManifestTheater theater in manifest.Theaters)
+                {
+                    theater.Tileset = theater.Slot < slotTilesets.Count && slotTilesets[theater.Slot].Length > 0 ? slotTilesets[theater.Slot] : null;
+                    if (theater.Tileset == null) manifestWarnings.Add($"{mod.Name}: theater {theater.Name} names slot {theater.Slot}, which the mod's {LauncherConstantsFile} gives no tileset; ignoring it.");
+                }
                 manifests.Add(manifest);
             }
             ModManifests = manifests;
@@ -123,6 +129,27 @@ namespace MobiusEditor.Headless
         /// session's ctor ran.
         /// </summary>
         private readonly string manifestGame;
+
+        private const string LauncherConstantsFile = "GameConstants_Mod.xml";
+
+        /// <summary>The launcher's terrain tileset per Red Alert theatre slot (CNCRATheaterTilesets in the mod's Data/XML/GameConstants_Mod.xml); empty when the mod sets none.</summary>
+        private static List<string> LauncherTheaterTilesets(string modDir, string modName, List<string> warnings)
+        {
+            string data = Directory.Exists(modDir) ? DataFolder(modDir) : null;
+            string xmlDir = data == null ? null : Directory.EnumerateDirectories(data).FirstOrDefault(d => string.Equals(Path.GetFileName(d), "XML", StringComparison.OrdinalIgnoreCase));
+            string file = xmlDir == null ? null : Directory.EnumerateFiles(xmlDir).FirstOrDefault(f => string.Equals(Path.GetFileName(f), LauncherConstantsFile, StringComparison.OrdinalIgnoreCase));
+            if (file == null) return new List<string>();
+            try
+            {
+                System.Xml.Linq.XElement slots = System.Xml.Linq.XDocument.Load(file).Descendants().FirstOrDefault(e => e.Name.LocalName == "CNCRATheaterTilesets");
+                return slots?.Elements().Where(e => e.Name.LocalName == "Tileset").Select(e => e.Value.Trim()).ToList() ?? new List<string>();
+            }
+            catch (System.Xml.XmlException e)
+            {
+                warnings.Add($"{modName}: cannot read {LauncherConstantsFile}: {e.Message}");
+                return new List<string>();
+            }
+        }
 
         private static string DataFolder(string root) =>
             Directory.EnumerateDirectories(root).FirstOrDefault(d => string.Equals(Path.GetFileName(d), "DATA", StringComparison.OrdinalIgnoreCase));

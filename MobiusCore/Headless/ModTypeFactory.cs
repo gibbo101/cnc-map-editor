@@ -34,8 +34,8 @@ namespace MobiusEditor.Headless
 
         public static List<TemplateType> Templates(ModManifest manifest) =>
             manifest.Templates.Select(t => t.Mask == null
-                ? new TemplateType((ushort)t.Id, t.Name, t.Width, t.Height, t.Lands) { ModSource = manifest.ModName }
-                : new TemplateType((ushort)t.Id, t.Name, t.Width, t.Height, t.Lands, t.Mask) { ModSource = manifest.ModName }).ToList();
+                ? new TemplateType((ushort)t.Id, t.Name, t.Width, t.Height, t.Lands) { ModSource = manifest.ModName, ArtName = t.Art }
+                : new TemplateType((ushort)t.Id, t.Name, t.Width, t.Height, t.Lands, t.Mask) { ModSource = manifest.ModName, ArtName = t.Art }).ToList();
 
         /// <summary>Manifests must already be in mod load order. allowWalls mirrors the vanilla table's Globals.AllowWallBuildings filter.</summary>
         public static List<BuildingType> MergeBuildings(IEnumerable<BuildingType> vanilla, IEnumerable<ModManifest> manifests, bool allowWalls, List<string> warnings) =>

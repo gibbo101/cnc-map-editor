@@ -111,6 +111,9 @@ namespace MobiusEditor.Model
 
         /// <summary>Name of the mod whose manifest supplied this type; null for vanilla types.</summary>
         public string ModSource { get; set; }
+        /// <summary>The tile name in the theatre's tileset, when it differs from <see cref="Name"/>.</summary>
+        public string ArtName { get; set; }
+        public string TileName => ArtName ?? Name;
 
         private int tdShapeMultiplier = 1;
 
@@ -520,7 +523,7 @@ namespace MobiusEditor.Model
                 mask = new bool[IconHeight, IconWidth];
             }
             this.extraTilesFoundOn1x1 = false;
-            int tilesLen = Globals.TheTilesetManager.GetTileDataLength(Name);
+            int tilesLen = Globals.TheTilesetManager.GetTileDataLength(TileName);
             // Tiberian Factions animated TD tiles (shores, rivers) pack 8 water-animation frames
             // per icon into the tileset (shape = icon * 8); static TF tiles map 1:1. Detected per
             // theater: the tileset reports more shapes than the template has icons.
@@ -589,7 +592,7 @@ namespace MobiusEditor.Model
                                 fetchDummy = true;
                         }
                         int iconToFetch = GetShapeIndex(icon);
-                        string nameToFetch = Name;
+                        string nameToFetch = TileName;
                         if (isGroup)
                         {
                             nameToFetch = GroupTiles[icon];
