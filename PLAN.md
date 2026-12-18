@@ -274,9 +274,11 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
    - expander patterns for escort, arrival-win, convoy-lost and cell-trigger ambushes;
    - `cncmap edit` placing units, buildings, waypoints and terrain;
    - house display names.
-5. Campaign colours: the editor's `houses` section is done (287b2cc). In it, BadGuy is BAD_UNIT /
-   BAD_STRUCTURE and USSR is TF_USSR on files named TF*, which is Luke's rule, tested on the Deck
-   by the CnC network session. TF has the generator diff for it, stacked on `editor-theatres`
+5. Campaign colours: the editor's `houses` section is done (287b2cc, `solo_only` in 326ffeb).
+   Luke's rule: TF's own single-player missions only. Vanilla RA stays stock, and so do skirmish
+   maps, TFTD9xx included. So BadGuy (BAD_UNIT / BAD_STRUCTURE) and USSR (TF_USSR) both carry
+   `file_prefix: TF` and `solo_only`. The DLL side, tested on the Deck by the CnC network
+   session, goes by GAME_NORMAL and a TF* file name. TF has the generator diff for it, stacked on `editor-theatres`
    (02abe147a). The colours themselves are on TF's `campaigns` branch. Merging both is Luke's call.
 6. The open items in the 2026-11-24 block below, and replacing the 31-map TF oracle pack.
 
