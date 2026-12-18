@@ -264,8 +264,8 @@ from the mod's `GameConstants_Mod.xml`, and template `art`. Templates save strai
 TF's mission carrier. Luke expects to restructure the story, now that missions are unlimited.
 
 **Open, in order:**
-1. TF applies the `editor_manifest.py` diff (`theaters` + `art`, sent 2026-12-18) on a branch;
-   merging it is Luke's call.
+1. TF has applied the `editor_manifest.py` diff (`theaters` + `art`) as branch `editor-theatres`
+   (02abe147a), unpushed; merging it is Luke's call.
 2. TF sends the desert `terrain` section (T04, T09, T18, ROCK1-7).
 3. TIB01 and the blossom trees get art on the TD slots (TF's td-base-art.md build plan, steps
    2 and 3). The editor draws them once TF's tilesets have them.
@@ -274,10 +274,10 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
    - expander patterns for escort, arrival-win, convoy-lost and cell-trigger ambushes;
    - `cncmap edit` placing units, buildings, waypoints and terrain;
    - house display names.
-5. A manifest `houses` section for campaign colours. On hold until the CnC network session sends
-   the colour names and the campaign test. Luke's rules: in TF's own campaigns and any converted
-   Nod campaign, Nod has red buildings and white units, and the Soviets are orange; skirmish is
-   unchanged.
+5. Campaign colours: the editor's `houses` section is done (287b2cc). In it, BadGuy is BAD_UNIT /
+   BAD_STRUCTURE and USSR is TF_USSR on files named TF*, which is Luke's rule, tested on the Deck
+   by the CnC network session. TF has the generator diff for it, stacked on `editor-theatres`
+   (02abe147a). The colours themselves are on TF's `campaigns` branch. Merging both is Luke's call.
 6. The open items in the 2026-11-24 block below, and replacing the 31-map TF oracle pack.
 
 ## Previous block (2026-11-24 — TS Theatres maps open; manual held until it all works)
