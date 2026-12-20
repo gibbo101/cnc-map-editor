@@ -30,10 +30,28 @@ dotnet run --project MobiusCli -- mods                                # installe
 `--mod <dir>` may repeat and is applied in order, last wins, like the game.
 
 `expand-mission` reads a JSON spec (Newtonsoft, `//` comments allowed) holding a flat list of
-patterns — `win`, `lose`, `reinforce`, `attack-wave`, plus a `raw` escape hatch of literal
-`[Trigs]`/`[TeamTypes]` rows in the game's own encoding. Times are the game's TIME units
-(tenths of a minute). Expansion is all-or-nothing scaffolding: tweak the result in the editor
-afterwards. Red Alert only.
+patterns:
+- `win` and `lose`, when a house is destroyed;
+- `reinforce`, a team that arrives after a time, optionally along a `route` of waypoints and then
+  attacking a `target`;
+- `attack-wave`, a team sent every so often;
+- `arrive`, a `zone` that wins for `house` when `by` enters it;
+- `ambush`, a team that arrives, follows an optional `route` and attacks when `by` enters a `zone`;
+- `team-lost`, `house` loses when `all` (the default) or `any` of a team's units are destroyed;
+- `raw`, an escape hatch of literal `[Trigs]`/`[TeamTypes]` rows in the game's own encoding.
+
+A zone is `[x, y, width, height]` in map cells, laid as cell triggers. Times are the game's TIME
+units (tenths of a minute). An escorted convoy:
+
+```json
+{ "patterns": [
+  { "pattern": "reinforce", "name": "conv", "house": "Neutral", "units": ["TRUK:3"], "at": 0, "route": [1, 2, 3], "after": 3 },
+  { "pattern": "team-lost", "name": "lost", "team": "conv", "house": "Spain" },
+  { "pattern": "ambush", "name": "amb1", "house": "BadGuy", "by": "Neutral", "units": ["TDE1:4"], "at": 10, "zone": [29, 8, 1, 25] },
+  { "pattern": "arrive", "name": "arrv", "house": "Spain", "by": "Neutral", "zone": [60, 20, 3, 3] } ] }
+```
+
+Expansion is all-or-nothing scaffolding: tweak the result in the editor afterwards. Red Alert only.
 
 ## GUI
 

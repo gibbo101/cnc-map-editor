@@ -7,6 +7,7 @@
 // The parser never throws; malformed input comes back as errors and a null spec.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace MobiusEditor.Headless
@@ -19,9 +20,9 @@ namespace MobiusEditor.Headless
         public string House { get; set; }
         /// <summary>win: the house whose destruction triggers the victory.</summary>
         public string Enemy { get; set; }
-        /// <summary>reinforce, attack-wave: team composition as "TYPE:count" entries.</summary>
+        /// <summary>reinforce, attack-wave, ambush: team composition as "TYPE:count" entries.</summary>
         public List<string> Units { get; } = new List<string>();
-        /// <summary>reinforce, attack-wave: origin waypoint.</summary>
+        /// <summary>reinforce, attack-wave, ambush: origin waypoint.</summary>
         public int? At { get; set; }
         /// <summary>reinforce: waypoint the team moves to after arriving.</summary>
         public int? To { get; set; }
@@ -31,8 +32,18 @@ namespace MobiusEditor.Headless
         public long? Every { get; set; }
         /// <summary>reinforce: true to keep repeating instead of firing once.</summary>
         public bool Repeat { get; set; }
-        /// <summary>attack-wave: quarry label from the "Attack a Type..." options; defaults to Anything.</summary>
+        /// <summary>attack-wave, ambush: quarry label from the "Attack a Type..." options, default Anything; reinforce: attack after the route.</summary>
         public string Target { get; set; }
+        /// <summary>reinforce, ambush: waypoints the team moves through in order, after "to" when both are given.</summary>
+        public List<int> Route { get; } = new List<int>();
+        /// <summary>arrive, ambush: the house whose entering the zone fires the trigger.</summary>
+        public string By { get; set; }
+        /// <summary>arrive, ambush: the cells that fire it, as [x, y, width, height] in map cells.</summary>
+        public int[] Zone { get; set; }
+        /// <summary>team-lost: the teamtype whose units' destruction loses the mission.</summary>
+        public string Team { get; set; }
+        /// <summary>team-lost: "all" (the default) loses when every unit is gone, "any" on the first.</summary>
+        public string When { get; set; }
         /// <summary>raw: literal [Trigs] rows, in declaration order.</summary>
         public List<KeyValuePair<string, string>> Triggers { get; } = new List<KeyValuePair<string, string>>();
         /// <summary>raw: literal [TeamTypes] rows, in declaration order.</summary>
@@ -84,7 +95,18 @@ namespace MobiusEditor.Headless
                     Every = (long?)obj["every"],
                     Repeat = (bool?)obj["repeat"] ?? false,
                     Target = (string)obj["target"],
+                    By = (string)obj["by"],
+                    Team = (string)obj["team"],
+                    When = (string)obj["when"],
                 };
+                if (obj["route"] is JArray route)
+                {
+                    foreach (JToken w in route) p.Route.Add((int)w);
+                }
+                if (obj["zone"] is JArray zone)
+                {
+                    p.Zone = zone.Select(z => (int)z).ToArray();
+                }
                 if (obj["units"] is JArray units)
                 {
                     foreach (JToken u in units) p.Units.Add(u.ToString());

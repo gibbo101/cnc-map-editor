@@ -29,6 +29,7 @@ namespace MobiusEditor.Headless
             }
             TriggerEditor triggerEditor = TriggerEditor.Begin(plugin);
             TeamTypeEditor teamEditor = TeamTypeEditor.Begin(plugin);
+            List<(string Trigger, System.Drawing.Rectangle Cells)> zones = new List<(string, System.Drawing.Rectangle)>();
             int nr = 0;
             foreach (MissionPattern p in spec.Patterns)
             {
@@ -47,6 +48,15 @@ namespace MobiusEditor.Headless
                         break;
                     case "attack-wave":
                         BuildAttackWave(plugin, triggerEditor, teamEditor, p, prefix, errs);
+                        break;
+                    case "arrive":
+                        BuildArrive(plugin, triggerEditor, p, prefix, errs, zones);
+                        break;
+                    case "ambush":
+                        BuildAmbush(plugin, triggerEditor, teamEditor, p, prefix, errs, zones);
+                        break;
+                    case "team-lost":
+                        BuildTeamLost(plugin, triggerEditor, teamEditor, p, prefix, errs);
                         break;
                     case "raw":
                         BuildRaw(ra, triggerEditor, teamEditor, p, prefix, errs);
@@ -77,8 +87,129 @@ namespace MobiusEditor.Headless
             }
             teamEditor.Commit();
             triggerEditor.Commit();
+            foreach ((string trigger, System.Drawing.Rectangle cells) in zones)
+            {
+                for (int y = cells.Top; y < cells.Bottom; ++y)
+                {
+                    for (int x = cells.Left; x < cells.Right; ++x) plugin.Map.CellTriggers[y, x] = new CellTrigger(trigger);
+                }
+            }
             warnings = warns.ToArray();
             return true;
+        }
+
+        /// <summary>Validates a pattern's zone against the map bounds, the map's cell triggers and the spec's other zones, and queues it.</summary>
+        private static bool AddZone(IGamePlugin plugin, MissionPattern p, string prefix, List<string> errs, List<(string Trigger, System.Drawing.Rectangle Cells)> zones)
+        {
+            if (p.Zone == null || p.Zone.Length != 4 || p.Zone[2] < 1 || p.Zone[3] < 1)
+            {
+                errs.Add(prefix + "needs \"zone\" as [x, y, width, height] in map cells.");
+                return false;
+            }
+            System.Drawing.Rectangle cells = new System.Drawing.Rectangle(p.Zone[0], p.Zone[1], p.Zone[2], p.Zone[3]);
+            if (!plugin.Map.Bounds.Contains(cells))
+            {
+                errs.Add(prefix + "zone " + string.Join(",", p.Zone) + " is not inside the map bounds " + plugin.Map.Bounds + ".");
+                return false;
+            }
+            for (int y = cells.Top; y < cells.Bottom; ++y)
+            {
+                for (int x = cells.Left; x < cells.Right; ++x)
+                {
+                    string taken = plugin.Map.CellTriggers[y, x]?.Trigger ?? zones.Where(z => z.Cells.Contains(x, y)).Select(z => z.Trigger).FirstOrDefault();
+                    if (taken != null)
+                    {
+                        errs.Add(prefix + "zone cell " + x + "," + y + " already carries cell trigger \"" + taken + "\".");
+                        return false;
+                    }
+                }
+            }
+            zones.Add((p.Name, cells));
+            return true;
+        }
+
+        private static void BuildArrive(IGamePlugin plugin, TriggerEditor triggers, MissionPattern p, string prefix, List<string> errs, List<(string, System.Drawing.Rectangle)> zones)
+        {
+            HouseType winner = ResolveHouse(plugin, p.House, prefix, errs);
+            HouseType by = ResolveHouse(plugin, p.By, prefix, errs, "by");
+            Trigger t = AddTrigger(triggers, p, prefix, errs);
+            if (winner == null || by == null || t == null || !AddZone(plugin, p, prefix, errs, zones))
+            {
+                return;
+            }
+            t.House = by.Name;
+            t.Event1.EventType = EventTypes.TEVENT_PLAYER_ENTERED;
+            t.Event1.Data = by.ID;
+            t.Action1.ActionType = ActionTypes.TACTION_WIN;
+            t.Action1.Data = winner.ID;
+        }
+
+        private static void BuildAmbush(IGamePlugin plugin, TriggerEditor triggers, TeamTypeEditor teams, MissionPattern p, string prefix, List<string> errs, List<(string, System.Drawing.Rectangle)> zones)
+        {
+            HouseType house = ResolveHouse(plugin, p.House, prefix, errs);
+            HouseType by = ResolveHouse(plugin, p.By, prefix, errs, "by");
+            (int Value, string Label) target = ResolveTarget(p, prefix, errs);
+            TeamType team = AddTeam(teams, p, prefix, errs);
+            Trigger t = AddTrigger(triggers, p, prefix, errs);
+            List<TeamTypeClass> classes = ParseUnits(plugin, p, prefix, errs);
+            if (house == null || by == null || team == null || t == null || classes == null || target.Label == null || !AddZone(plugin, p, prefix, errs, zones))
+            {
+                return;
+            }
+            team.House = house;
+            team.IsReinforcable = true;
+            team.RecruitPriority = 7;
+            team.Origin = p.At ?? -1;
+            team.Classes.AddRange(classes);
+            foreach (int waypoint in p.Route)
+            {
+                team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Move, Argument = waypoint });
+            }
+            team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Attack, Argument = target.Value });
+            t.House = by.Name;
+            t.Event1.EventType = EventTypes.TEVENT_PLAYER_ENTERED;
+            t.Event1.Data = by.ID;
+            t.Action1.ActionType = ActionTypes.TACTION_REINFORCEMENTS;
+            t.Action1.Team = team.Name;
+        }
+
+        private static void BuildTeamLost(IGamePlugin plugin, TriggerEditor triggers, TeamTypeEditor teams, MissionPattern p, string prefix, List<string> errs)
+        {
+            HouseType loser = ResolveHouse(plugin, p.House, prefix, errs);
+            TeamType team = teams.TeamTypes.FirstOrDefault(tt => tt.Name.Equals(p.Team ?? "", StringComparison.OrdinalIgnoreCase));
+            if (team == null)
+            {
+                errs.Add(prefix + "unknown team \"" + p.Team + "\"; it must be on the map or earlier in the spec.");
+            }
+            string when = p.When ?? "all";
+            if (when != "all" && when != "any")
+            {
+                errs.Add(prefix + "\"when\" is \"all\" or \"any\", not \"" + when + "\".");
+            }
+            Trigger t = AddTrigger(triggers, p, prefix, errs);
+            if (loser == null || team == null || t == null || (when != "all" && when != "any"))
+            {
+                return;
+            }
+            team.Trigger = t.Name;
+            t.House = team.House.Name;
+            t.PersistentType = when == "all" ? TriggerPersistentType.SemiPersistent : TriggerPersistentType.Volatile;
+            t.Event1.EventType = EventTypes.TEVENT_DESTROYED;
+            t.Action1.ActionType = ActionTypes.TACTION_LOSE;
+            t.Action1.Data = loser.ID;
+        }
+
+        private static (int Value, string Label) ResolveTarget(MissionPattern p, string prefix, List<string> errs)
+        {
+            string targetLabel = p.Target ?? "Anything";
+            (int Value, string Label) target = TeamMissionTypes.Attack.DropdownOptions
+                .FirstOrDefault(op => op.Label.Equals(targetLabel, StringComparison.OrdinalIgnoreCase));
+            if (target.Label == null)
+            {
+                errs.Add(prefix + "unknown attack target \"" + targetLabel + "\"; options: "
+                    + string.Join(", ", TeamMissionTypes.Attack.DropdownOptions.Select(op => op.Label)) + ".");
+            }
+            return target;
         }
 
         private static void BuildWin(IGamePlugin plugin, TriggerEditor triggers, MissionPattern p, string prefix, List<string> errs)
@@ -119,10 +250,11 @@ namespace MobiusEditor.Headless
             {
                 errs.Add(prefix + "reinforce needs \"after\" (TIME units, tenths of a minute).");
             }
+            (int Value, string Label) target = p.Target == null ? (0, null) : ResolveTarget(p, prefix, errs);
             TeamType team = AddTeam(teams, p, prefix, errs);
             Trigger t = AddTrigger(triggers, p, prefix, errs);
             List<TeamTypeClass> classes = ParseUnits(plugin, p, prefix, errs);
-            if (house == null || team == null || t == null || classes == null || !p.After.HasValue)
+            if (house == null || team == null || t == null || classes == null || !p.After.HasValue || (p.Target != null && target.Label == null))
             {
                 return;
             }
@@ -131,9 +263,13 @@ namespace MobiusEditor.Headless
             team.RecruitPriority = 7;
             team.Origin = p.At ?? -1;
             team.Classes.AddRange(classes);
-            if (p.To.HasValue)
+            foreach (int waypoint in (p.To.HasValue ? new[] { p.To.Value } : Array.Empty<int>()).Concat(p.Route))
             {
-                team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Move, Argument = p.To.Value });
+                team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Move, Argument = waypoint });
+            }
+            if (target.Label != null)
+            {
+                team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Attack, Argument = target.Value });
             }
             t.House = house.Name;
             t.PersistentType = p.Repeat ? TriggerPersistentType.Persistent : TriggerPersistentType.Volatile;
@@ -150,14 +286,7 @@ namespace MobiusEditor.Headless
             {
                 errs.Add(prefix + "attack-wave needs \"every\" (TIME units, tenths of a minute).");
             }
-            string targetLabel = p.Target ?? "Anything";
-            (int Value, string Label) target = TeamMissionTypes.Attack.DropdownOptions
-                .FirstOrDefault(op => op.Label.Equals(targetLabel, StringComparison.OrdinalIgnoreCase));
-            if (target.Label == null)
-            {
-                errs.Add(prefix + "unknown attack target \"" + targetLabel + "\"; options: "
-                    + string.Join(", ", TeamMissionTypes.Attack.DropdownOptions.Select(op => op.Label)) + ".");
-            }
+            (int Value, string Label) target = ResolveTarget(p, prefix, errs);
             TeamType team = AddTeam(teams, p, prefix, errs);
             Trigger t = AddTrigger(triggers, p, prefix, errs);
             List<TeamTypeClass> classes = ParseUnits(plugin, p, prefix, errs);
