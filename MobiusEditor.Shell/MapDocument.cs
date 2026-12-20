@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using MobiusEditor.Headless;
 using MobiusEditor.Interface;
 using MobiusEditor.Model;
@@ -879,34 +880,30 @@ namespace MobiusEditor.Shell
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>Every settable [Basic] and house setting plus the briefing; houses are keyed by name.</summary>
         private Dictionary<string, object> SnapshotSettings()
         {
-            BasicSection basic = Map.BasicSection;
-            return new Dictionary<string, object>
+            Dictionary<string, object> snapshot = new Dictionary<string, object> { ["Briefing"] = Map.BriefingSection.Briefing };
+            foreach (PropertyInfo p in SettableProperties(Map.BasicSection)) snapshot["Basic." + p.Name] = p.GetValue(Map.BasicSection);
+            foreach (House house in Map.Houses)
             {
-                ["Name"] = basic.Name,
-                ["Author"] = basic.Author,
-                ["Player"] = basic.Player,
-                ["BasePlayer"] = basic.BasePlayer,
-                ["SoloMission"] = basic.SoloMission,
-                ["ExpansionEnabled"] = basic.ExpansionEnabled,
-                ["Percent"] = basic.Percent,
-                ["Briefing"] = Map.BriefingSection.Briefing,
-            };
+                foreach (PropertyInfo p in SettableProperties(house)) snapshot["House." + house.Type.Name + "." + p.Name] = p.GetValue(house);
+            }
+            return snapshot;
         }
 
         private void RestoreSettings(Dictionary<string, object> snapshot)
         {
-            BasicSection basic = Map.BasicSection;
-            basic.Name = (string)snapshot["Name"];
-            basic.Author = (string)snapshot["Author"];
-            basic.Player = (string)snapshot["Player"];
-            basic.BasePlayer = (string)snapshot["BasePlayer"];
-            basic.SoloMission = (bool)snapshot["SoloMission"];
-            basic.ExpansionEnabled = (bool)snapshot["ExpansionEnabled"];
-            basic.Percent = (int)snapshot["Percent"];
+            foreach (PropertyInfo p in SettableProperties(Map.BasicSection)) p.SetValue(Map.BasicSection, snapshot["Basic." + p.Name]);
+            foreach (House house in Map.Houses)
+            {
+                foreach (PropertyInfo p in SettableProperties(house)) p.SetValue(house, snapshot["House." + house.Type.Name + "." + p.Name]);
+            }
             Map.BriefingSection.Briefing = (string)snapshot["Briefing"];
         }
+
+        private static IEnumerable<PropertyInfo> SettableProperties(object o) =>
+            o.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanRead && p.CanWrite && p.GetSetMethod() != null && p.GetIndexParameters().Length == 0);
 
         /// <summary>Runs one trigger editing session and commits it as a single undo step; undo restores the previous list and every rewired referrer.</summary>
         public void EditTriggers(Action<TriggerEditor> edit)

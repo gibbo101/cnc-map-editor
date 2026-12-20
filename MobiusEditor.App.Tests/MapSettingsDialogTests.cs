@@ -1,0 +1,103 @@
+using System.IO;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using MobiusCore.Tests;
+using Xunit;
+using RA = MobiusEditor.RedAlert;
+
+namespace MobiusEditor.App.Tests
+{
+    /// <summary>
+    /// The map settings dialog edits the houses, the theme, the movies and the mission flags as
+    /// working values: switching houses keeps what was typed, OK commits it all as one undo step,
+    /// Cancel leaves the map alone.
+    /// </summary>
+    public class MapSettingsDialogTests
+    {
+        private static MainWindow Open()
+        {
+            string map = Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini");
+            MainWindow window = new MainWindow(new[] { map, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir });
+            window.Show();
+            Pump.UntilMapReady(window);
+            return window;
+        }
+
+        private static void Click(Window dialog, string button)
+        {
+            dialog.FindControl<Button>(button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        private static RA.House House(MainWindow window, string name) => (RA.House)window.Document.Map.Houses.First(h => h.Type.Name == name);
+
+        [AvaloniaFact]
+        public void HouseThemeMovieAndFlagEditsCommitAsOneUndoStep()
+        {
+            MainWindow window = Open();
+            RA.BasicSection basic = (RA.BasicSection)window.Document.Map.BasicSection;
+            int credits = House(window, "Spain").Credits;
+            string theme = basic.Theme;
+            bool skip = basic.SkipScore;
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+
+            ComboBox houses = dialog.FindControl<ComboBox>("HouseCombo");
+            houses.SelectedItem = "Spain";
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<NumericUpDown>("CreditsNud").Value = 5000;
+            dialog.FindControl<ComboBox>("EdgeCombo").SelectedItem = "West";
+            dialog.FindControl<StackPanel>("AlliesPanel").Children.OfType<CheckBox>().Single(c => (string)c.Content == "Greece").IsChecked = true;
+            houses.SelectedItem = "Greece";
+            Dispatcher.UIThread.RunJobs();
+            houses.SelectedItem = "Spain";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(5000, dialog.FindControl<NumericUpDown>("CreditsNud").Value);
+
+            string newTheme = window.Document.Map.ThemeTypes.First(t => t != theme && t != window.Document.Map.ThemeEmpty);
+            dialog.FindControl<ComboBox>("ThemeCombo").SelectedItem = newTheme;
+            string movie = window.Document.Map.MovieTypes.First(m => m != window.Document.Map.MovieEmpty);
+            dialog.FindControl<ComboBox>("WinCombo").SelectedItem = movie;
+            dialog.FindControl<CheckBox>("SkipScoreCheck").IsChecked = !skip;
+            Assert.Equal(credits, House(window, "Spain").Credits);
+
+            Click(dialog, "OkButton");
+            RA.House spain = House(window, "Spain");
+            Assert.Equal((5000, "West"), (spain.Credits, spain.Edge));
+            Assert.Contains(window.Document.Map.HouseTypes.First(h => h.Name == "Greece").ID, spain.Allies);
+            Assert.Equal((newTheme, movie, !skip), (basic.Theme, basic.Win, basic.SkipScore));
+            window.Document.Undo();
+            Assert.Equal(credits, House(window, "Spain").Credits);
+            Assert.Equal((theme, skip), (basic.Theme, basic.SkipScore));
+        }
+
+        [AvaloniaFact]
+        public void CancelLeavesTheHousesAlone()
+        {
+            MainWindow window = Open();
+            int credits = House(window, "Greece").Credits;
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<ComboBox>("HouseCombo").SelectedItem = "Greece";
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<NumericUpDown>("CreditsNud").Value = credits + 100;
+            Click(dialog, "CancelButton");
+            Assert.Equal(credits, House(window, "Greece").Credits);
+            Assert.False(window.Document.CanUndo);
+        }
+
+        [AvaloniaFact]
+        public void AMovieTheListDoesNotKnowSurvivesOk()
+        {
+            MainWindow window = Open();
+            window.Document.EditMapSettings(() => window.Document.Map.BasicSection.Lose = "MYMOVIE");
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            Click(dialog, "OkButton");
+            Assert.Equal("MYMOVIE", window.Document.Map.BasicSection.Lose);
+        }
+    }
+}

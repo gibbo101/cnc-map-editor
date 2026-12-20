@@ -2,29 +2,105 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MobiusEditor.App.MapSettingsWindow"
         WindowStartupLocation="CenterOwner"
-        Title="Map settings" Width="420" SizeToContent="Height">
+        Title="Map settings" Width="520" Height="560">
   <DockPanel Margin="6">
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,6,0,0">
       <Button Name="OkButton" Content="OK" MinWidth="80" />
       <Button Name="CancelButton" Content="Cancel" MinWidth="80" />
     </StackPanel>
-    <StackPanel Spacing="6">
-      <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" />
-        <TextBox Grid.Row="0" Grid.Column="1" Name="NameBox" Margin="0,2" />
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="Author" VerticalAlignment="Center" />
-        <TextBox Grid.Row="1" Grid.Column="1" Name="AuthorBox" Margin="0,2" />
-        <TextBlock Grid.Row="2" Grid.Column="0" Text="Player" VerticalAlignment="Center" />
-        <ComboBox Grid.Row="2" Grid.Column="1" Name="PlayerCombo" HorizontalAlignment="Stretch" Margin="0,2" />
-        <TextBlock Grid.Row="3" Grid.Column="0" Text="Base player" VerticalAlignment="Center" />
-        <ComboBox Grid.Row="3" Grid.Column="1" Name="BasePlayerCombo" HorizontalAlignment="Stretch" Margin="0,2" />
-        <TextBlock Grid.Row="4" Grid.Column="0" Text="Build level %" VerticalAlignment="Center" />
-        <NumericUpDown Grid.Row="4" Grid.Column="1" Name="PercentNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="100" />
-      </Grid>
-      <CheckBox Name="SoloCheck" Content="Single-player mission (save needs the Home waypoint, not player starts)" />
-      <CheckBox Name="ExpansionCheck" Content="Expansion units enabled" />
-      <TextBlock Text="Briefing" FontWeight="Bold" />
-      <TextBox Name="BriefingBox" AcceptsReturn="True" TextWrapping="Wrap" Height="160" />
-    </StackPanel>
+    <TabControl>
+      <TabItem Header="Scenario">
+        <StackPanel Spacing="6" Margin="0,6">
+          <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" />
+            <TextBox Grid.Row="0" Grid.Column="1" Name="NameBox" Margin="0,2" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Author" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Name="AuthorBox" Margin="0,2" />
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Player" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="2" Grid.Column="1" Name="PlayerCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Base player" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="3" Grid.Column="1" Name="BasePlayerCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Build level %" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="4" Grid.Column="1" Name="PercentNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="100" />
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="Carry-over money %" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="5" Grid.Column="1" Name="CarryOverMoneyNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="100" />
+            <TextBlock Grid.Row="6" Grid.Column="0" Text="Carry-over cap" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="6" Grid.Column="1" Name="CarryOverCapNud" Margin="0,2" FormatString="0" Minimum="-1" Maximum="2147483647" />
+          </Grid>
+          <CheckBox Name="SoloCheck" Content="Single-player mission (save needs the Home waypoint, not player starts)" />
+          <CheckBox Name="ExpansionCheck" Content="Expansion units enabled" />
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="Music and movies">
+        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,6">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="Theme" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="0" Grid.Column="1" Name="ThemeCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="Intro" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="1" Grid.Column="1" Name="IntroCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="Briefing" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="2" Grid.Column="1" Name="BriefCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="Action" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="3" Grid.Column="1" Name="ActionCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="Win" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="4" Grid.Column="1" Name="WinCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="5" Grid.Column="0" Text="Win 2" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="5" Grid.Column="1" Name="Win2Combo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="6" Grid.Column="0" Text="Win 3" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="6" Grid.Column="1" Name="Win3Combo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="7" Grid.Column="0" Text="Win 4" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="7" Grid.Column="1" Name="Win4Combo" HorizontalAlignment="Stretch" Margin="0,2" />
+          <TextBlock Grid.Row="8" Grid.Column="0" Text="Lose" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="8" Grid.Column="1" Name="LoseCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+        </Grid>
+      </TabItem>
+      <TabItem Header="Mission flags">
+        <StackPanel Spacing="2" Margin="0,6">
+          <CheckBox Name="ToCarryOverCheck" Content="Carry money over to the next mission" />
+          <CheckBox Name="ToInheritCheck" Content="Inherit units from the last mission" />
+          <CheckBox Name="TimerInheritCheck" Content="Inherit the mission timer" />
+          <CheckBox Name="CivEvacCheck" Content="Evacuate civilians" />
+          <CheckBox Name="EndOfGameCheck" Content="Last mission of the campaign" />
+          <CheckBox Name="NoSpyPlaneCheck" Content="No spy plane" />
+          <CheckBox Name="SkipScoreCheck" Content="Skip the score screen" />
+          <CheckBox Name="OneTimeOnlyCheck" Content="One time only (no replay)" />
+          <CheckBox Name="SkipMapSelectCheck" Content="Skip the map selection" />
+          <CheckBox Name="FillSilosCheck" Content="Fill silos at start" />
+          <CheckBox Name="TruckCrateCheck" Content="Trucks drop a crate" />
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="Houses">
+        <DockPanel Margin="0,6">
+          <ComboBox DockPanel.Dock="Top" Name="HouseCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+          <ScrollViewer>
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Credits" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="0" Grid.Column="1" Name="CreditsNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Tech level" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="1" Grid.Column="1" Name="TechLevelNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="99" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="IQ" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="2" Grid.Column="1" Name="IQNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="5" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Edge" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="3" Grid.Column="1" Name="EdgeCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Max buildings" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="4" Grid.Column="1" Name="MaxBuildingNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Max units" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="5" Grid.Column="1" Name="MaxUnitNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="Max infantry" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="6" Grid.Column="1" Name="MaxInfantryNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
+                <TextBlock Grid.Row="7" Grid.Column="0" Text="Max vessels" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Row="7" Grid.Column="1" Name="MaxVesselNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
+              </Grid>
+              <CheckBox Name="PlayerControlCheck" Content="Player controls this house" />
+              <TextBlock Text="Allies" FontWeight="Bold" Margin="0,6,0,0" />
+              <StackPanel Name="AlliesPanel" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Briefing">
+        <TextBox Name="BriefingBox" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,6" />
+      </TabItem>
+    </TabControl>
   </DockPanel>
 </Window>
