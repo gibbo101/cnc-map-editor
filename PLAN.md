@@ -281,6 +281,13 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
    session, goes by GAME_NORMAL and a TF* file name. TF has the generator diff for it, stacked on `editor-theatres`
    (02abe147a). The colours themselves are on TF's `campaigns` branch. Merging both is Luke's call.
 6. The open items in the 2026-11-24 block below, and replacing the 31-map TF oracle pack.
+7. **Next mission, paused 2026-12-20:** GDI 2, "The Quiet Inheritance" (1995, Ukraine, temperate,
+   vs Soviets; first base mission; UNGDA seizes a Red Vanguard nuclear depot whose ledger shows
+   warheads already sold to an unknown buyer). Not started on disk; resume on Luke's go.
+8. TD co-op pack fixes, done with the CnC network session: walls, seat credits and LVL tech level
+   (coop-bundle e84cfaa3c) and the Zone_Span diagonal bridge fix (e7486fb6c, Deck-tested), both
+   in `campaigns` at fa41691de, unpushed. Luke's calls: merging and pushing, the TD-faithful
+   gunboat/hovercraft port, and a Field Manual entry for the Zone_Span lesson.
 
 ## Previous block (2026-11-24 — TS Theatres maps open; manual held until it all works)
 
