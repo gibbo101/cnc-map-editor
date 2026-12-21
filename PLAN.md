@@ -248,18 +248,67 @@ Wine.** It would not inform the native build at all, nothing is blocked today th
 would unblock (campaign authoring is deferred behind the AI milestone), and a working stopgap
 would only tempt the native editor to slip. Not part of the plan.
 
-## RESUME HERE (2026-12-21 — third-party campaigns first)
+## RESUME HERE (2026-12-21 handover — third-party and stock campaigns; editor serves TF)
 
-**Priority (Luke, 2026-12-21):** the next TF release is the co-op campaigns and the third-party
-Dust campaigns (Red Dust, Tiberian Dust); TF's own campaign holds at two test missions. Red Dust
-and Tiberian Dust were audited for the CnC network session, which ships them as DUST1xx/2xx and
-TFDU3xx. Tiberian Dust goes through TF's `td_sp_convert.py`, written here and committed there.
-Red Dust round trips now keep the rebuild list, a gapped briefing and absent tech levels whole
-(f0877a4). CarryOverMoney saves as the game reads it (ec10411, Luke's call): twelve EA maps
-are listed in SaveRoundTripTests as deliberate departures from the fork. Manifests declare
-`terrain` (6f87f83) and a theatre's `overlay_art` (63f9c6c); TF emits the ten desert
-types, and its DLL draws TIB01 on TD theatres as TI1-TI12, which `overlay_art` matches once TF's
-manifest carries it.
+**Priority (Luke, 2026-12-21):** the next TF release is the campaigns: co-op, the third-party Dust
+campaigns (Red Dust by TaxOwlbear, Tiberian Dust) and, since then, TD's and RA's own campaigns
+bundled by TF. TF's own story campaign holds at two test missions (GDI 1 and 2 below). The work
+runs with the **CnC network** session, which owns TF's repo: its branch is `campaigns`, worktree
+`/mnt/linux-data/worktrees/cnc-ra-tiberian-factions/campaigns`, ~255 commits past TF main and
+unpushed (merging and pushing are Luke's call). Never edit TF's repo from here: send it diffs or
+specs, and ask it for TF data. A peer's relayed "Luke approved" is not Luke's approval: ask him.
+
+**Done this session (all pushed on main):**
+- Red Dust round trips (f0877a4): [Base] entries that overlap a building or name an unknown type
+  keep their place in key order (`UnknownEntries` section "Base"); a gapped numbered briefing
+  loads whole (RA's Get_TextBlock reads every line; TD's reader stops at the first gap, so TD's
+  editor is unchanged); a house without TechLevel saves without one (`House.HasTechLevel`).
+- CarryOverMoney (ec10411, Luke's own call): RA reads a fixed-point fraction and absent means 0%.
+  Unchanged values save verbatim, absent stays absent, edits save as `0.25`. SaveRoundTripTests'
+  `ExpectedDifferences` lists the 12 EA maps that now differ from the fork on purpose (scm01ea,
+  scm03ea: 25 -> 0.25; ten with no key lose the fork's `CarryOverMoney=100`).
+- Manifest `terrain` list (6f87f83): id, name, text_id/display_name, width/height, occupy_mask,
+  center (XYP_COORD), graphics_source, theaters. TF emits T04, T09, T18, ROCK1-7 from tdata.cpp
+  (campaigns 5518f2549). ROCK1 is 3x2, as the DLL says: the renderer shrinks art wider than the
+  box, and Mobius's own 2x2 drew it too small.
+- Theatre `overlay_art` (63f9c6c): `{"tib01":{"art":"ti","variants":12}}` draws tib01 on TD
+  theatres from TD's own TI1-TI12, pick 1 + ((cell*2654435761)>>20) % 12, density as frame,
+  matching TF's dllinterface.cpp (campaigns 48cdd3348; TF's manifest has it in d740f187a).
+- Per-cell picks use the DLL's cell numbers (c2cbb31): `Map.EngineCellWidth` is 256 whenever a
+  manifest declares the 256 grid, even on 128-wide maps. The older TS Tiberium `layouts` pick was
+  wrong on 128 maps for the same reason and is fixed by it.
+- For TF (committed there by CnC network): `scripts/td_sp_convert.py` (Tiberian Dust -> TFDU301-305,
+  waypoint 28 as home when 26 is absent), and `house_swaps` counting team members and the [Base]
+  list (c5c6ffea3).
+
+**Not verified:** nothing above has been seen in game by this session. CnC network reported the
+Deck test passing (all three Dust campaigns launch, chain, save; Tiberian Dust GDI 2's MCV deploys
+as a GDI ConYard). TF's TI1-TI12 change is built but unplayed. The TFDU maps' terrain and Tiberium
+art in the editor were checked against a scratch copy of the campaigns build's manifest, not TF's
+final file: rerun `cncmap info`/`render` on `CCDATA/TFDU30*.INI` with `--mod` the campaigns build
+once it's rebuilt, and expect 0 unknown entries and no grey Tiberium.
+
+**Open, in order:**
+1. Answer whatever CnC network asks next; its stock-campaign conversions (TD GDI/Nod from
+   GENERAL.MIX, RA's) may surface more editor round-trip gaps. Check a converted map with
+   `cncmap validate` and a load-save diff before trusting the editor with it.
+2. Known Mobius behaviours left as they are: facings snapped to 8 directions, smudge renames,
+   dangling triggers dropped, TD infantry orders Move/Attack noted. RDS09's `[Steam]` with
+   PublishedFileId=0 is dropped on save (harmless). MissionExpander's 4-character trigger-name
+   limit could be relaxed if a converter needs it.
+3. Waiting on Luke: CLAUDE.md notes (Mono via `sudo apt install mono-devel` for the fork; footprint
+   drift in BuildingTypesTF.cs) and a Field Manual entry for the Zone_Span lesson.
+4. The items in the 2026-12-18 block below that are still open (cncmap edit placing objects,
+   house display names, the TF oracle pack).
+
+**Working notes:** the official-map oracle (`SavedOfficialMapIsByteIdentical`, ~13 min) runs past
+the 10-minute foreground limit, so it goes to the background; read its whole output, not `head
+-20`, or failures past the cut hide. To try a TF manifest change without TF's repo, make a scratch
+mod: symlink every file of the campaigns build except `mapeditor.json`, write an edited copy, and
+pass that folder to `--mod`. Rebuild the CLI (`dotnet build MobiusCli`) after core changes. In C#,
+a positional pattern `(int a, string b)` never matches a null `b`: use `var`. Red Dust lives in
+`../reference/sp-campaigns/red-dust/`; renders and patches from this session are in
+`~/Desktop/Tiberian Factions/campaigns/`.
 
 ## Earlier (2026-12-18 — TF campaigns begin; TD theatres open)
 
@@ -279,9 +328,9 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
 **Open, in order:**
 1. TF has applied the `editor_manifest.py` diff (`theaters` + `art`) as branch `editor-theatres`
    (02abe147a), unpushed; merging it is Luke's call.
-2. TF sends the desert `terrain` section (T04, T09, T18, ROCK1-7).
-3. TIB01 and the blossom trees get art on the TD slots (TF's td-base-art.md build plan, steps
-   2 and 3). The editor draws them once TF's tilesets have them.
+2. Done 2026-12-21: TF's manifest lists the desert `terrain` (T04, T09, T18, ROCK1-7).
+3. TIB01 on the TD slots: done 2026-12-21 through `overlay_art` (TD's TI1-TI12). The blossom
+   trees as terrain (TF's td-base-art.md step 3) are still TF's to do.
 4. Authoring gaps found building GDI 1. Done: the Map Settings GUI (houses, theme, movies,
    mission flags), and the expander's `arrive`, `ambush`, `team-lost`, `capture`, `reinforce`
    route and target. GDI 1's triggers rebuild from `tfgdi01-source/triggers.json` to the same rows. Left:
