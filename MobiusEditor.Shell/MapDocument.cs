@@ -358,7 +358,7 @@ namespace MobiusEditor.Shell
             RequireOpen();
             object before = SnapshotOf(techno);
             edit();
-            Dictionary<Building, int> prioritiesBefore = null, prioritiesAfter = null;
+            Action prioritiesBefore = null, prioritiesAfter = null;
             if (techno is Building building)
             {
                 ObjectPropertiesPresenter.NormalizeBuilding(Plugin, building);
@@ -371,16 +371,10 @@ namespace MobiusEditor.Shell
             IGamePlugin plugin = Plugin;
             plugin.Dirty = true;
             MarkObjectDirty(techno);
-            void Apply(object snapshot, Dictionary<Building, int> priorities)
+            void Apply(object snapshot, Action restorePriorities)
             {
+                restorePriorities?.Invoke();
                 RestoreInto(techno, snapshot);
-                if (priorities != null)
-                {
-                    foreach (KeyValuePair<Building, int> kv in priorities)
-                    {
-                        if (!ReferenceEquals(kv.Key, techno)) kv.Key.BasePriority = kv.Value;
-                    }
-                }
                 plugin.Dirty = true;
                 MarkObjectDirty(techno);
             }
@@ -388,9 +382,18 @@ namespace MobiusEditor.Shell
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Every building's base priority, captured for undoing base renumbering.</summary>
-        private Dictionary<Building, int> BasePriorities() =>
-            Map.Buildings.OfType<Building>().ToDictionary(b => b.Occupier, b => b.Occupier.BasePriority);
+        /// <summary>Captures the rebuild order, placed buildings and kept entries alike; the result puts it back.</summary>
+        private Action BasePriorities()
+        {
+            Map map = Map;
+            Dictionary<Building, int> placed = map.Buildings.OfType<Building>().ToDictionary(b => b.Occupier, b => b.Occupier.BasePriority);
+            UnknownEntry[] kept = map.UnknownEntries.ToArray();
+            return () =>
+            {
+                foreach (KeyValuePair<Building, int> kv in placed) kv.Key.BasePriority = kv.Value;
+                map.SetUnknownEntries(kept);
+            };
+        }
 
         private static object SnapshotOf(object techno)
         {
@@ -701,7 +704,7 @@ namespace MobiusEditor.Shell
             Map map = Map;
             Point actual = map.Buildings[building].Value;
             map.Buildings.Remove(building);
-            Dictionary<Building, int> prioritiesBefore = null, prioritiesAfter = null;
+            Action prioritiesBefore = null, prioritiesAfter = null;
             if (building.BasePriority >= 0)
             {
                 prioritiesBefore = BasePriorities();
@@ -711,14 +714,11 @@ namespace MobiusEditor.Shell
             IGamePlugin plugin = Plugin;
             plugin.Dirty = true;
             MarkBuildingDirty(building, actual);
-            void Apply(bool add, Dictionary<Building, int> priorities)
+            void Apply(bool add, Action restorePriorities)
             {
                 if (add) map.Buildings.Add(actual, building);
                 else map.Buildings.Remove(building);
-                if (priorities != null)
-                {
-                    foreach (KeyValuePair<Building, int> kv in priorities) kv.Key.BasePriority = kv.Value;
-                }
+                restorePriorities?.Invoke();
                 plugin.Dirty = true;
                 MarkBuildingDirty(building, actual);
             }
@@ -956,10 +956,13 @@ namespace MobiusEditor.Shell
             {
                 Map map = doc.Map;
                 IGamePlugin plugin = doc.Plugin;
+                UnknownEntry[] keptBefore = map.UnknownEntries.ToArray();
                 Editor.Commit(out Dictionary<object, string> undoRefs, out Dictionary<object, string> redoRefs, out Dictionary<CellTrigger, int> cellCells);
                 List<Trigger> after = map.Triggers.Select(t => t.Clone()).ToList();
-                void Restore(List<Trigger> triggers, Dictionary<object, string> refs)
+                UnknownEntry[] keptAfter = map.UnknownEntries.ToArray();
+                void Restore(List<Trigger> triggers, Dictionary<object, string> refs, UnknownEntry[] kept)
                 {
+                    map.SetUnknownEntries(kept);
                     foreach (KeyValuePair<object, string> kv in refs)
                     {
                         switch (kv.Key)
@@ -981,7 +984,7 @@ namespace MobiusEditor.Shell
                 }
                 List<Trigger> beforeSnapshot = before;
                 doc.InvalidateRenderCache();
-                doc.undoRedo.Track(_ => Restore(beforeSnapshot, undoRefs), _ => Restore(after, redoRefs), doc);
+                doc.undoRedo.Track(_ => Restore(beforeSnapshot, undoRefs, keptBefore), _ => Restore(after, redoRefs, keptAfter), doc);
                 doc.Changed?.Invoke(doc, EventArgs.Empty);
             }
 

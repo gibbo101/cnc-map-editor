@@ -256,9 +256,28 @@ namespace MobiusCore.Tests
         public void MovieNamesTheGameDoesNotShipSurviveASave()
         {
             string[] basic = SavedSection(FixtureWithSection("Basic", "Name=Movies", "NewINIFormat=3", "Intro=GDI1", "Brief=LANDING", "Win=CONSYARD",
-                "Win2=ZZWIN2", "Win3=ZZWIN3", "Win4=ZZWIN4", "Lose=GAMEOVER", "Action=AAGUN", "Player=Greece"), "Basic", out _);
-            foreach (string line in new[] { "Intro=GDI1", "Brief=LANDING", "Win=CONSYARD", "Win2=ZZWIN2", "Win3=ZZWIN3", "Win4=ZZWIN4", "Lose=GAMEOVER", "Action=AAGUN" })
+                "Win2=ZZWIN(1)", "Win3=ZZWIN3", "Win4=ZZWIN4", "Lose=GAMEOVER", "Action=AAGUN", "Player=Greece"), "Basic", out _);
+            foreach (string line in new[] { "Intro=GDI1", "Brief=LANDING", "Win=CONSYARD", "Win2=ZZWIN(1)", "Win3=ZZWIN3", "Win4=ZZWIN4", "Lose=GAMEOVER", "Action=AAGUN" })
                 Assert.Contains(line, basic);
+        }
+
+        [Fact]
+        public void HiddenObjectsCountTowardsTheGamesLimits()
+        {
+            int limit = EditorHost.Shared.GameInfo.MaxUnits;
+            string fixture = FixtureWithSection("UNITS", Enumerable.Range(0, limit + 1).Select(i => i + "=Spain,1TNK,256,8000,0,Guard,None").ToArray());
+            string result = EditorHost.Shared.Load(fixture, out _).Validate(MobiusEditor.Interface.FileType.INI, false, false);
+            Assert.Contains($"({limit + 1} > {limit})", result);
+        }
+
+        [Fact]
+        public void MovieRemarksAreShownButNeverSaved()
+        {
+            string fixture = FixtureWithSection("Basic", "Name=Movies", "NewINIFormat=3", "Intro=ENGLISH", "Brief=x", "Player=Greece");
+            Assert.Equal("ENGLISH (Classic only)", ((MobiusEditor.RedAlert.BasicSection)EditorHost.Shared.Load(fixture, out _).Map.BasicSection).Intro);
+            string[] basic = SavedSection(fixture, "Basic", out _);
+            Assert.Contains("Intro=ENGLISH", basic);
+            Assert.Contains("Brief=<none>", basic);
         }
 
         [Fact]
@@ -321,7 +340,8 @@ namespace MobiusCore.Tests
             // Cells count towards a semi-persistent trigger, so losing them changes when it fires.
             string fixture = FixtureWithSection("Trigs", "hunt=1,1,0,0,7,-1,0,0,-1,0,6,-1,-1,-255,0,-1,-1,-255");
             File.AppendAllLines(fixture, new[] { "", "[CellTriggers]", "8000=hunt" });
-            Assert.Contains("8000=hunt", SavedSection(fixture, "CellTriggers", out _));
+            Assert.Contains("8000=hunt", SavedSection(fixture, "CellTriggers", out string[] errors));
+            Assert.Contains(errors, e => e.Contains("'hunt'") && e.Contains("kept"));
         }
 
         [Fact]
