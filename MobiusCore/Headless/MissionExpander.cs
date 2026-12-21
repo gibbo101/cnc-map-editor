@@ -30,6 +30,7 @@ namespace MobiusEditor.Headless
             TriggerEditor triggerEditor = TriggerEditor.Begin(plugin);
             TeamTypeEditor teamEditor = TeamTypeEditor.Begin(plugin);
             List<(string Trigger, System.Drawing.Rectangle Cells)> zones = new List<(string, System.Drawing.Rectangle)>();
+            List<(string Trigger, Building Building)> attached = new List<(string, Building)>();
             int nr = 0;
             foreach (MissionPattern p in spec.Patterns)
             {
@@ -57,6 +58,9 @@ namespace MobiusEditor.Headless
                         break;
                     case "team-lost":
                         BuildTeamLost(plugin, triggerEditor, teamEditor, p, prefix, errs);
+                        break;
+                    case "capture":
+                        BuildCapture(plugin, triggerEditor, p, prefix, errs, attached);
                         break;
                     case "raw":
                         BuildRaw(ra, triggerEditor, teamEditor, p, prefix, errs);
@@ -93,6 +97,10 @@ namespace MobiusEditor.Headless
                 {
                     for (int x = cells.Left; x < cells.Right; ++x) plugin.Map.CellTriggers[y, x] = new CellTrigger(trigger);
                 }
+            }
+            foreach ((string trigger, Building building) in attached)
+            {
+                building.Trigger = trigger;
             }
             warnings = warns.ToArray();
             return true;
@@ -142,6 +150,45 @@ namespace MobiusEditor.Headless
             t.Event1.Data = by.ID;
             t.Action1.ActionType = ActionTypes.TACTION_WIN;
             t.Action1.Data = winner.ID;
+        }
+
+        /// <summary>One trigger on the building: its capture by the house wins, its destruction loses.</summary>
+        private static void BuildCapture(IGamePlugin plugin, TriggerEditor triggers, MissionPattern p, string prefix, List<string> errs, List<(string Trigger, Building Building)> attached)
+        {
+            HouseType player = ResolveHouse(plugin, p.House, prefix, errs);
+            Building building = null;
+            if (p.Building == null || p.Building.Length != 2)
+            {
+                errs.Add(prefix + "needs \"building\" as [x, y] in map cells.");
+            }
+            else if (!(plugin.Map.Buildings[p.Building[1], p.Building[0]] is Building found))
+            {
+                errs.Add(prefix + "there is no building at " + p.Building[0] + "," + p.Building[1] + ".");
+            }
+            else if (found.Trigger != Trigger.None || attached.Any(a => a.Building == found))
+            {
+                string taken = found.Trigger != Trigger.None ? found.Trigger : attached.First(a => a.Building == found).Trigger;
+                errs.Add(prefix + "the building at " + p.Building[0] + "," + p.Building[1] + " already carries trigger \"" + taken + "\".");
+            }
+            else
+            {
+                building = found;
+            }
+            Trigger t = AddTrigger(triggers, p, prefix, errs);
+            if (player == null || building == null || t == null)
+            {
+                return;
+            }
+            t.House = building.House.Name;
+            t.EventControl = TriggerMultiStyleType.Linked;
+            t.Event1.EventType = EventTypes.TEVENT_PLAYER_ENTERED;
+            t.Event1.Data = player.ID;
+            t.Action1.ActionType = ActionTypes.TACTION_WIN;
+            t.Action1.Data = player.ID;
+            t.Event2.EventType = EventTypes.TEVENT_DESTROYED;
+            t.Action2.ActionType = ActionTypes.TACTION_LOSE;
+            t.Action2.Data = player.ID;
+            attached.Add((t.Name, building));
         }
 
         private static void BuildAmbush(IGamePlugin plugin, TriggerEditor triggers, TeamTypeEditor teams, MissionPattern p, string prefix, List<string> errs, List<(string, System.Drawing.Rectangle)> zones)

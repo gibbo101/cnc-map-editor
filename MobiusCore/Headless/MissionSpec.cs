@@ -44,6 +44,8 @@ namespace MobiusEditor.Headless
         public string Team { get; set; }
         /// <summary>team-lost: "all" (the default) loses when every unit is gone, "any" on the first.</summary>
         public string When { get; set; }
+        /// <summary>capture: any cell of the building, as [x, y] in map cells.</summary>
+        public int[] Building { get; set; }
         /// <summary>raw: literal [Trigs] rows, in declaration order.</summary>
         public List<KeyValuePair<string, string>> Triggers { get; } = new List<KeyValuePair<string, string>>();
         /// <summary>raw: literal [TeamTypes] rows, in declaration order.</summary>
@@ -106,6 +108,10 @@ namespace MobiusEditor.Headless
                 if (obj["zone"] is JArray zone)
                 {
                     p.Zone = zone.Select(z => (int)z).ToArray();
+                }
+                if (obj["building"] is JArray building)
+                {
+                    p.Building = building.Select(c => (int)c).ToArray();
                 }
                 if (obj["units"] is JArray units)
                 {

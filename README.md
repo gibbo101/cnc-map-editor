@@ -38,6 +38,8 @@ patterns:
 - `arrive`, a `zone` that wins for `house` when `by` enters it;
 - `ambush`, a team that arrives, follows an optional `route` and attacks when `by` enters a `zone`;
 - `team-lost`, `house` loses when `all` (the default) or `any` of a team's units are destroyed;
+- `capture`, one trigger on the `building` at map cell `[x, y]`: `house` wins by capturing it and
+  loses if it is destroyed;
 - `raw`, an escape hatch of literal `[Trigs]`/`[TeamTypes]` rows in the game's own encoding.
 
 A zone is `[x, y, width, height]` in map cells, laid as cell triggers. Times are the game's TIME

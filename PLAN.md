@@ -270,8 +270,8 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
 3. TIB01 and the blossom trees get art on the TD slots (TF's td-base-art.md build plan, steps
    2 and 3). The editor draws them once TF's tilesets have them.
 4. Authoring gaps found building GDI 1. Done: the Map Settings GUI (houses, theme, movies,
-   mission flags), and the expander's `arrive`, `ambush`, `team-lost`, `reinforce` route and
-   target. GDI 1's triggers rebuild from `tfgdi01-source/triggers.json` to the same rows. Left:
+   mission flags), and the expander's `arrive`, `ambush`, `team-lost`, `capture`, `reinforce`
+   route and target. GDI 1's triggers rebuild from `tfgdi01-source/triggers.json` to the same rows. Left:
    - `cncmap edit` placing units, buildings, waypoints and terrain;
    - house display names.
 5. Campaign colours: the editor's `houses` section is done (287b2cc, `solo_only` in 326ffeb).

@@ -150,5 +150,61 @@ namespace MobiusCore.Tests
             TeamType team = plugin.Map.TeamTypes.Single(x => x.Name == "flnk");
             Assert.Equal(new[] { RA.TeamMissionTypes.Move, RA.TeamMissionTypes.Attack }, team.Missions.Select(m => m.Mission).ToArray());
         }
+
+        private static IGamePlugin LoadRAWithBuildings() =>
+            EditorHost.Shared.Load(Path.Combine(TestPaths.OfficialMapsDir, "scmm7ea.ini"), out _);
+
+        private static (System.Drawing.Point Cell, Building Building) UntriggeredBuilding(IGamePlugin plugin) =>
+            plugin.Map.Buildings.OfType<Building>()
+                .Where(b => b.Occupier.Trigger == Trigger.None && b.Occupier.House.Name != "Greece")
+                .Select(b => (FootprintCell(plugin, b.Location, b.Occupier), b.Occupier)).First();
+
+        private static System.Drawing.Point FootprintCell(IGamePlugin plugin, System.Drawing.Point location, Building building)
+        {
+            bool[,] mask = building.OccupyMask;
+            for (int y = 0; y < mask.GetLength(0); ++y)
+            {
+                for (int x = 0; x < mask.GetLength(1); ++x)
+                {
+                    if (mask[y, x]) return new System.Drawing.Point(location.X + x, location.Y + y);
+                }
+            }
+            throw new System.InvalidOperationException("building has no footprint");
+        }
+
+        [Fact]
+        public void CapturingTheBuildingWinsAndLosingItLoses()
+        {
+            IGamePlugin plugin = LoadRAWithBuildings();
+            (System.Drawing.Point cell, Building target) = UntriggeredBuilding(plugin);
+            Assert.True(Expand(plugin, "{ \"pattern\": \"capture\", \"name\": \"dpot\", \"house\": \"Greece\", \"building\": ["
+                + cell.X + ", " + cell.Y + "] }", out string[] errors), string.Join("\n", errors));
+            Trigger t = plugin.Map.Triggers.Single(x => x.Name == "dpot");
+            Assert.Equal("dpot", target.Trigger);
+            Assert.Equal(TriggerMultiStyleType.Linked, t.EventControl);
+            Assert.Equal(TriggerPersistentType.Volatile, t.PersistentType);
+            Assert.Equal(RA.EventTypes.TEVENT_PLAYER_ENTERED, t.Event1.EventType);
+            Assert.Equal(House(plugin, "Greece").ID, t.Event1.Data);
+            Assert.Equal(RA.ActionTypes.TACTION_WIN, t.Action1.ActionType);
+            Assert.Equal(House(plugin, "Greece").ID, t.Action1.Data);
+            Assert.Equal(RA.EventTypes.TEVENT_DESTROYED, t.Event2.EventType);
+            Assert.Equal(RA.ActionTypes.TACTION_LOSE, t.Action2.ActionType);
+            Assert.Equal(House(plugin, "Greece").ID, t.Action2.Data);
+        }
+
+        [Fact]
+        public void CaptureNeedsAnUntriggeredBuildingAtItsCell()
+        {
+            IGamePlugin plugin = LoadRAWithBuildings();
+            int triggers = plugin.Map.Triggers.Count;
+            Assert.False(Expand(plugin, "{ \"pattern\": \"capture\", \"name\": \"none\", \"house\": \"Greece\", \"building\": "
+                + "[" + plugin.Map.Bounds.Left + ", " + plugin.Map.Bounds.Top + "] }", out string[] errors));
+            Assert.Contains(errors, e => e.Contains("no building"));
+            (System.Drawing.Point cell, Building target) = UntriggeredBuilding(plugin);
+            Assert.True(Expand(plugin, "{ \"pattern\": \"capture\", \"name\": \"c1\", \"house\": \"Greece\", \"building\": [" + cell.X + ", " + cell.Y + "] }", out _));
+            Assert.False(Expand(plugin, "{ \"pattern\": \"capture\", \"name\": \"c2\", \"house\": \"Greece\", \"building\": [" + cell.X + ", " + cell.Y + "] }", out errors));
+            Assert.Contains(errors, e => e.Contains("c1"));
+            Assert.Equal(triggers + 1, plugin.Map.Triggers.Count);
+        }
     }
 }
