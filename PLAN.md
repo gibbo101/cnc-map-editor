@@ -248,7 +248,19 @@ Wine.** It would not inform the native build at all, nothing is blocked today th
 would unblock (campaign authoring is deferred behind the AI milestone), and a working stopgap
 would only tempt the native editor to slip. Not part of the plan.
 
-## RESUME HERE (2026-12-18 — TF campaigns begin; TD theatres open)
+## RESUME HERE (2026-12-21 — third-party campaigns first)
+
+**Priority (Luke, 2026-12-21):** the next TF release is the co-op campaigns and the third-party
+Dust campaigns (Red Dust, Tiberian Dust); TF's own campaign holds at two test missions. Red Dust
+and Tiberian Dust were audited for the CnC network session, which ships them as DUST1xx/2xx and
+TFDU3xx. Tiberian Dust goes through TF's `td_sp_convert.py`, written here and committed there.
+Red Dust round trips now keep the rebuild list, a gapped briefing and absent tech levels whole
+(f0877a4). **Waiting on Luke:** RA's `CarryOverMoney` is a fixed-point fraction (`0.25`, `1`), but
+the fork saves EA's `0.25` as `25`, which the game caps at 100%. The fix is
+`artifacts/carryover-fraction.patch` (tests included); it breaks the oracle on scm01ea and
+scm03ea, so whether to diverge from the fork there is his call.
+
+## Earlier (2026-12-18 — TF campaigns begin; TD theatres open)
 
 **Shipped 2026-12-18:** the RA2 support is gone (7a2d69e; Luke: TF started RA2 again from
 scratch, and TF dropped its five RA2 manifest entries in 993ef7c89). TF's TD-art units draw
