@@ -80,21 +80,7 @@ namespace MobiusEditor.App
                 if (Selected == null || MissionList.SelectedIndex < 0 || MissionList.SelectedIndex >= Selected.Missions.Count) return;
                 TeamTypeMission row = Selected.Missions[MissionList.SelectedIndex];
                 MissionCombo.SelectedIndex = missionTypes.IndexOf(row.Mission);
-                if (missionArgPresentation != null)
-                {
-                    switch (missionArgPresentation.Control)
-                    {
-                        case TriggerArgControl.Number:
-                            MissionArgNud.Value = row.Argument;
-                            break;
-                        case TriggerArgControl.DataList:
-                            for (int i = 0; i < missionArgPresentation.Options.Count; i++)
-                            {
-                                if (missionArgPresentation.Options[i].Value == row.Argument) { MissionArgCombo.SelectedIndex = i; break; }
-                            }
-                            break;
-                    }
-                }
+                UpdateMissionArgControl(row.Argument);
             };
             OkButton.Click += (s, e) => { session.Commit(); committed = true; Close(); };
             CancelButton.Click += (s, e) => Close();
@@ -196,8 +182,8 @@ namespace MobiusEditor.App
             MissionList.SelectedIndex = index;
         }
 
-        /// <summary>Shows the value control the selected order's argument calls for, as the fork's mission row does.</summary>
-        private void UpdateMissionArgControl()
+        /// <summary>Shows the value control the selected order's argument calls for, as the fork's mission row does; a loaded argument shows as it is.</summary>
+        private void UpdateMissionArgControl(int? loadedArgument = null)
         {
             TeamMission mission = MissionCombo.SelectedIndex >= 0 ? missionTypes[MissionCombo.SelectedIndex] : null;
             if (mission == null)
@@ -207,7 +193,7 @@ namespace MobiusEditor.App
                 MissionHint.Text = "";
                 return;
             }
-            missionArgPresentation = TriggerArgPresenter.ForTeamMission(document.Plugin, mission, (int)(MissionArgNud.Value ?? 0));
+            missionArgPresentation = TriggerArgPresenter.ForTeamMission(document.Plugin, mission, loadedArgument ?? (int)(MissionArgNud.Value ?? 0), loadedArgument.HasValue);
             MissionArgNud.IsVisible = missionArgPresentation.Control == TriggerArgControl.Number;
             MissionArgCombo.IsVisible = missionArgPresentation.Control == TriggerArgControl.DataList;
             switch (missionArgPresentation.Control)

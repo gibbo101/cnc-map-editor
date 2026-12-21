@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using MobiusCli;
 using MobiusCore.Tests;
@@ -123,6 +124,30 @@ namespace MobiusCli.Tests
             (int code, string _, string stderr) = Run("frobnicate");
             Assert.NotEqual(0, code);
             Assert.Contains("frobnicate", stderr);
+        }
+
+        [Fact]
+        public void InfoCountsWhatHiddenObjectsAndDeclaredTargetsRequire()
+        {
+            string mod = TestPaths.Output(Path.Combine("fake-mods-hidden", "HiddenMod"));
+            Directory.CreateDirectory(mod);
+            File.WriteAllText(Path.Combine(mod, "ccmod.json"), "{ \"name\": \"HiddenMod\", \"game_type\": \"RA\", \"version_high\": 1, \"version_low\": 0 }");
+            File.WriteAllText(Path.Combine(mod, "mapeditor.json"), "{ \"format\": 1, \"game_type\": \"RA\", \"quarries\": [ { \"id\": 12, \"name\": \"Civilians\" } ] }");
+            string[] map = File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scm111ea.ini"));
+
+            string target = TestPaths.Output("info-declared-target.ini");
+            File.WriteAllLines(target, map.Where(l => l != "[TeamTypes]").Concat(new[] { "", "[TeamTypes]", "zz=1,0,7,0,0,-1,-1,1,E1:2,1,0:12" }));
+            (int code, string stdout, string stderr) = Run("info", target, "--game", TestPaths.GameDir, "--mod", mod);
+            Assert.True(code == 0, stderr);
+            Assert.Contains("requires mods: HiddenMod", stdout);
+
+            string hidden = TestPaths.Output("info-hidden-unit.ini");
+            File.WriteAllLines(hidden, map.Concat(new[] { "", "[UNITS]", "0=Spain,1TNK,256,8000,0,Guard,None", "1=Spain,TDMCV,256,8000,0,Guard,None" }));
+            (code, stdout, stderr) = Run("info", hidden, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir);
+            Assert.True(code == 0, stderr);
+            Assert.DoesNotContain("vanilla-safe", stdout);
+            Assert.Contains("unknown entries: 0", stdout);
+            Assert.Contains("hidden entries: 1", stdout);
         }
     }
 }

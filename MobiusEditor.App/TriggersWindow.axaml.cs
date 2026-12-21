@@ -218,7 +218,7 @@ namespace MobiusEditor.App
                     act.Trigger = Trigger.None;
                 }
                 else return;
-                Refresh();
+                Refresh(false);
                 owner.UpdateSummary();
             }
 
@@ -251,7 +251,8 @@ namespace MobiusEditor.App
                 owner.UpdateSummary();
             }
 
-            public void Refresh()
+            /// <summary>Shows the slot's event or action; a loaded value its list lacks stays as it is.</summary>
+            public void Refresh(bool loaded = true)
             {
                 TriggerEvent evt = getEvent?.Invoke();
                 TriggerAction act = getAction?.Invoke();
@@ -267,8 +268,8 @@ namespace MobiusEditor.App
                     }
                     IGamePlugin plugin = owner.document.Plugin;
                     presentation = evt != null
-                        ? TriggerArgPresenter.ForEvent(plugin, evt)
-                        : TriggerArgPresenter.ForAction(plugin, act, owner.Editor.Triggers);
+                        ? TriggerArgPresenter.ForEvent(plugin, evt, loaded)
+                        : TriggerArgPresenter.ForAction(plugin, act, owner.Editor.Triggers, loaded);
                     type.SelectedItem = evt != null ? evt.EventType : act.ActionType;
                     nud.IsVisible = presentation.Control == TriggerArgControl.Number;
                     value.IsVisible = presentation.Control == TriggerArgControl.DataList || presentation.Control == TriggerArgControl.NameList;
