@@ -16,7 +16,7 @@ skip surfaces as a load warning (`cncmap validate`, `EditorSession.ManifestLoadW
 ```json
 { "format": 1, "game_type": "RA",
   "buildings": [ ... ], "units": [ ... ], "infantry": [ ... ], "templates": [ ... ],
-  "overlays": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ],
+  "overlays": [ ... ], "terrain": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ],
   "map": { "grid": 256, "ini_format": 4 } }
 ```
 
@@ -191,5 +191,25 @@ format 1): `remap_table`, `no_image_rule`.
   compression, as Mobius does; a mod's never are.
 - An overlay id in a map that no loaded manifest declares is kept as an unknown entry and
   written back on save (`validate` reports it as a problem).
+
+## `terrain`
+
+```json
+{ "id": 37, "name": "t18", "text_id": "TEXT_PROP_TITLE_TREE", "width": 3, "height": 2,
+  "occupy_mask": "000 010", "center": [33, 40], "theaters": ["Desert"] }
+```
+
+- `id` — the engine `TerrainType` number. Maps store terrain by name, so the id only orders the
+  type and catches collisions. `name` — the INI name, lower case.
+- `text_id` or `display_name` — as for overlays.
+- `width`, `height` — in cells. `occupy_mask` — the cells it blocks, rows separated by spaces,
+  `0` free; null blocks them all.
+- `center` — optional, the DLL's centre base offset in classic pixels (`XYP_COORD`), which
+  orders the object among others. Without it the editor takes the middle of the occupied cells.
+- `graphics_source` — the tile name when it differs from `name`.
+- `theaters` — optional, the theatre names (as maps write `Theater=`) the DLL loads it on.
+  Elsewhere the editor doesn't offer it. Without it, any theatre whose tileset has its art.
+
+Its art is the tile of that name in the theatre's tileset, as for the game's own terrain.
 
 Reserved for a future format: unit `graphics_source`.

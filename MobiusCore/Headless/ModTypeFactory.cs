@@ -8,6 +8,7 @@
 // dropped entry leaves a warning.
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using MobiusEditor.Model;
 
@@ -52,6 +53,13 @@ namespace MobiusEditor.Headless
 
         public static List<OverlayType> Overlays(ModManifest manifest) =>
             manifest.Overlays.Select(o => new OverlayType(o.Id, o.Name, o.DisplayName ?? o.TextId, o.Flags, o.GraphicsSource, -1) { ModSource = manifest.ModName, Canvas = o.Canvas, Layouts = o.Layouts ?? 1 }).ToList();
+
+        public static List<TerrainType> Terrain(ModManifest manifest) =>
+            manifest.Terrain.Select(t => new TerrainType(t.Id, t.Name, t.DisplayName ?? t.TextId, t.Width, t.Height, t.Center ?? Point.Empty, t.OccupyMask, t.GraphicsSource)
+                { ModSource = manifest.ModName, Theaters = t.Theaters }).ToList();
+
+        public static List<TerrainType> MergeTerrain(IEnumerable<TerrainType> vanilla, IEnumerable<ModManifest> manifests, List<string> warnings) =>
+            Merge(vanilla, manifests, m => Terrain(m).OrderBy(t => t.ID), t => t.ID, t => t.Name, "terrain", warnings);
 
         public static List<OverlayType> MergeOverlays(IEnumerable<OverlayType> vanilla, IEnumerable<ModManifest> manifests, List<string> warnings) =>
             Merge(vanilla, manifests, m => Overlays(m).OrderBy(o => o.ID), o => o.ID, o => o.Name, "overlay", warnings);

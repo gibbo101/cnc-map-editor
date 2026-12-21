@@ -18,6 +18,7 @@ using MobiusEditor.Utility;
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Linq;
 
 namespace MobiusEditor.Model
 {
@@ -50,6 +51,10 @@ namespace MobiusEditor.Model
         public string ImageOverride => null;
         public Point CenterPoint { get; private set; }
         public bool GraphicsFound { get; private set; }
+        /// <summary>The mod whose manifest declares this type; null for the game's own.</summary>
+        public string ModSource { get; set; }
+        /// <summary>Names of the theatres the type is offered on; null for all.</summary>
+        public string[] Theaters { get; set; }
         private string nameId;
 
         public Bitmap Thumbnail { get; set; }
@@ -193,13 +198,17 @@ namespace MobiusEditor.Model
                 : Name.ToUpperInvariant();
         }
 
-        public void Init()
+        public void Init(string theater = null)
         {
             InitDisplayName();
             ExistsInTheater = Globals.TheTilesetManager.TileExists(GraphicsSource);
             if (!ExistsInTheater && !String.Equals(GraphicsSource, Name, StringComparison.InvariantCultureIgnoreCase))
             {
                 ExistsInTheater = Globals.TheTilesetManager.TileExists(Name);
+            }
+            if (Theaters != null && theater != null && !Theaters.Contains(theater, StringComparer.OrdinalIgnoreCase))
+            {
+                ExistsInTheater = false;
             }
             Bitmap oldImage = Thumbnail;
             Terrain mockTerrain = new Terrain()

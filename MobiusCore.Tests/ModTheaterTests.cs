@@ -43,6 +43,58 @@ namespace MobiusCore.Tests
             ["templates"] = JArray.Parse("[{\"id\":401,\"name\":\"tdsh1\",\"width\":3,\"height\":3,\"lands\":\"BBB BBB WWW\",\"mask\":null,\"art\":\"sh1\"}]"),
         });
 
+        /// <summary>TD's desert terrain as TF's DLL defines it; ROCK2 is held to winter to show the theatre limit.</summary>
+        private static readonly JArray DesertTerrain = JArray.Parse(@"[
+            {""id"":35,""name"":""t18"",""text_id"":""TEXT_PROP_TITLE_TREE"",""width"":3,""height"":2,""occupy_mask"":""000 010"",""center"":[33,40],""theaters"":[""Desert""]},
+            {""id"":36,""name"":""rock1"",""text_id"":""TEXT_PROP_TITLE_ROCK"",""width"":2,""height"":2,""occupy_mask"":""00 11"",""center"":[33,41],""theaters"":[""Desert""]},
+            {""id"":37,""name"":""rock2"",""display_name"":""Rock"",""width"":3,""height"":1,""occupy_mask"":""110"",""theaters"":[""Winter""]}]");
+
+        public static string TerrainMod() => WriteMod("TerrainMod", new JObject
+        {
+            ["format"] = 1,
+            ["game_type"] = "RA",
+            ["theaters"] = Theaters,
+            ["terrain"] = DesertTerrain,
+        });
+
+        [Fact]
+        public void AModTerrainTypeDrawsOnItsTheatre()
+        {
+            IGamePlugin plugin = Session(TerrainMod()).New("Desert", out _);
+            TerrainType tree = plugin.Map.TerrainTypes.Single(t => t.Name == "t18");
+            Assert.True(tree.ExistsInTheater);
+            Assert.NotNull(tree.Thumbnail);
+            Assert.Equal(new System.Drawing.Size(3, 2), tree.Size);
+            Assert.Equal(new System.Drawing.Point(33, 40), tree.CenterPoint);
+            Assert.Equal("TerrainMod", tree.ModSource);
+        }
+
+        [Fact]
+        public void AModTerrainTypeIsOfferedOnlyOnTheTheatresItNames()
+        {
+            IGamePlugin plugin = Session(TerrainMod()).New("Desert", out _);
+            Assert.False(plugin.Map.TerrainTypes.Single(t => t.Name == "rock2").ExistsInTheater);
+        }
+
+        [Fact]
+        public void APlacedModTerrainObjectSavesAndReloads()
+        {
+            EditorSession session = Session(TerrainMod());
+            IGamePlugin plugin = session.New("Desert", out _);
+            TerrainType rock = plugin.Map.TerrainTypes.Single(t => t.Name == "rock1");
+            System.Drawing.Point at = new System.Drawing.Point(plugin.Map.Bounds.Left + 10, plugin.Map.Bounds.Top + 10);
+            Assert.True(plugin.Map.Technos.Add(at, new Terrain { Type = rock }));
+            plugin.Map.Waypoints[0].Cell = plugin.Map.Metrics.GetCell(new System.Drawing.Point(plugin.Map.Bounds.Left + 2, plugin.Map.Bounds.Top + 2), out int a) ? a : 0;
+            plugin.Map.Waypoints[1].Cell = plugin.Map.Metrics.GetCell(new System.Drawing.Point(plugin.Map.Bounds.Right - 2, plugin.Map.Bounds.Bottom - 2), out int b) ? b : 0;
+            string outPath = TestPaths.Output("mod-terrain-save.ini");
+            plugin.Save(outPath, FileType.INI);
+            plugin.Map.Metrics.GetCell(at, out int cell);
+            Assert.Contains(cell + "=ROCK1", File.ReadAllLines(outPath));
+            IGamePlugin reloaded = session.Load(outPath, out string[] errors);
+            Assert.DoesNotContain(errors, e => e.Contains("unknown terrain"));
+            Assert.Contains(reloaded.Map.Technos.OfType<Terrain>(), t => t.Location == at && t.Occupier.Type.Name == "rock1");
+        }
+
         /// <summary>TF's own manifest with the theatre names and template art its generator is to add.</summary>
         private static string TfWithTheaters()
         {

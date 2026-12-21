@@ -710,7 +710,7 @@ namespace MobiusEditor.RedAlert
 
             Map = new Map(basicSection, null, grid, typeof(House), houseTypes, null,
                 TheaterTypes.GetTypes(), templateTypes,
-                TerrainTypes.GetTypes(), overlayTypes, SmudgeTypes.GetTypes(Globals.ConvertCraters),
+                ModTypeFactory.MergeTerrain(TerrainTypes.GetTypes(), manifests, modTypeWarnings), overlayTypes, SmudgeTypes.GetTypes(Globals.ConvertCraters),
                 EventTypes.GetTypes(), cellEventTypes, unitEventTypes, structureEventTypes, terrainEventTypes,
                 ActionTypes.GetTypes(), cellActionTypes, unitActionTypes, structureActionTypes, terrainActionTypes,
                 MissionTypes.GetTypes(), MissionTypes.GetUnassignableTypes(), MissionTypes.MISSION_GUARD, MissionTypes.MISSION_STOP, MissionTypes.MISSION_HARVEST,

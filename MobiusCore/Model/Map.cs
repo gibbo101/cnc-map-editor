@@ -665,7 +665,7 @@ namespace MobiusEditor.Model
                 string th = Theater.Name;
                 foreach (TerrainType terrainType in TerrainTypes)
                 {
-                    terrainType.Init();
+                    terrainType.Init(th);
                 }
                 // Ignore expansion status for these; they can still be enabled later.
                 DirectionType infDir = UnitDirectionTypes.Where(d => d.Facing == FacingType.South).First();

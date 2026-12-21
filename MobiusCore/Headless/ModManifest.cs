@@ -73,6 +73,24 @@ namespace MobiusEditor.Headless
         public int? Layouts { get; set; }
     }
 
+    public sealed class ManifestTerrain
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string TextId { get; set; }
+        /// <summary>Literal display name for types with no game-text entry; overrides TextId when set.</summary>
+        public string DisplayName { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        /// <summary>Occupied cells, rows separated by spaces, '0' free; null = all occupied.</summary>
+        public string OccupyMask { get; set; }
+        /// <summary>The DLL's centre base offset in classic pixels; null = the centre of the occupied cells.</summary>
+        public System.Drawing.Point? Center { get; set; }
+        public string GraphicsSource { get; set; }
+        /// <summary>Theatre names the type is offered on; null = all.</summary>
+        public string[] Theaters { get; set; }
+    }
+
     public sealed class ManifestInfantry
     {
         public int Id { get; set; }
@@ -144,6 +162,7 @@ namespace MobiusEditor.Headless
         public List<ManifestInfantry> Infantry { get; } = new List<ManifestInfantry>();
         public List<ManifestTemplate> Templates { get; } = new List<ManifestTemplate>();
         public List<ManifestOverlay> Overlays { get; } = new List<ManifestOverlay>();
+        public List<ManifestTerrain> Terrain { get; } = new List<ManifestTerrain>();
         public List<ManifestResource> Resources { get; } = new List<ManifestResource>();
         public List<ManifestTheater> Theaters { get; } = new List<ManifestTheater>();
         public List<ManifestHouse> Houses { get; } = new List<ManifestHouse>();
@@ -181,6 +200,7 @@ namespace MobiusEditor.Headless
             ParseEntries(root["infantry"], "infantry", modName, warnings, ParseInfantry, manifest.Infantry);
             ParseEntries(root["templates"], "template", modName, warnings, ParseTemplate, manifest.Templates);
             ParseEntries(root["overlays"], "overlay", modName, warnings, ParseOverlay, manifest.Overlays);
+            ParseEntries(root["terrain"], "terrain", modName, warnings, ParseTerrain, manifest.Terrain);
             ParseEntries(root["resources"], "resource", modName, warnings, ParseResource, manifest.Resources);
             ParseEntries(root["theaters"], "theater", modName, warnings, ParseTheater, manifest.Theaters);
             ParseEntries(root["houses"], "house", modName, warnings, ParseHouse, manifest.Houses);
@@ -289,6 +309,29 @@ namespace MobiusEditor.Headless
                 Flags = ParseFlags<OverlayTypeFlag>(o["flags"]),
                 Canvas = canvas,
                 Layouts = layouts,
+            };
+        }
+
+        private static ManifestTerrain ParseTerrain(JObject o)
+        {
+            System.Drawing.Point? center = null;
+            if (o["center"] is JArray c)
+            {
+                if (c.Count != 2) throw new FormatException("terrain center must be [x, y]");
+                center = new System.Drawing.Point((int)c[0], (int)c[1]);
+            }
+            return new ManifestTerrain
+            {
+                Id = Required<int>(o, "id"),
+                Name = Required<string>(o, "name"),
+                TextId = TextIdOrDisplayName(o),
+                DisplayName = (string)o["display_name"],
+                Width = Required<int>(o, "width"),
+                Height = Required<int>(o, "height"),
+                OccupyMask = (string)o["occupy_mask"],
+                Center = center,
+                GraphicsSource = (string)o["graphics_source"],
+                Theaters = (o["theaters"] as JArray)?.Select(t => (string)t).ToArray(),
             };
         }
 
