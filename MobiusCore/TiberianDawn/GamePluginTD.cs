@@ -1337,35 +1337,10 @@ namespace MobiusEditor.TiberianDawn
                             argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a non-numeric value '{3}'; reverting to 0.",
                                 kvp.Key, i, mission.Mission, argStr);
                         }
-                        else if (mission.ArgType == TeamMissionArgType.Time && arg < 0)
+                        else if (!IsUsualOrderArgument(mission, arg, missionsMax))
                         {
-                            argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value '{3}' for a Time argument; reverting to 0.",
-                                kvp.Key, i, mission.Mission, argStr);
-                        }
-                        else if (mission.ArgType == TeamMissionArgType.Waypoint && (arg < -1 || arg > Map.Waypoints.Length))
-                        {
-                            argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value '{3}' for a Waypoint argument: reverting to 0.",
-                                kvp.Key, i, mission.Mission, argStr);
-                        }
-                        else if (mission.ArgType == TeamMissionArgType.OptionsList && (arg < 0 || arg > mission.DropdownOptions.Max(vl => vl.Value))) // Not actually used in TD.
-                        {
-                            argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value '{3}' for the available options; reverting to 0.",
-                                kvp.Key, i, mission.Mission, argStr);
-                        }
-                        else if (mission.ArgType == TeamMissionArgType.MapCell && (arg < 0 || arg >= Map.Metrics.Length))
-                        {
-                            argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value '{3}' for a Cell argument; reverting to 0.",
-                                kvp.Key, i, mission.Mission, argStr);
-                        }
-                        else if (mission.ArgType == TeamMissionArgType.MissionNumber && (arg < 0 || arg > missionsMax))
-                        {
-                            argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value '{3}' for an orders index argument; reverting to 0.",
-                                kvp.Key, i, mission.Mission, argStr);
-                        }
-                        else if (mission.ArgType == TeamMissionArgType.Tarcom && arg < 0)
-                        {
-                            argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value '{3}' for a Tarcom argument; reverting to 0.",
-                                kvp.Key, i, mission.Mission, argStr);
+                            errors.Add(String.Format("Team Type '{0}', orders index {1} ('{2}'), has an unusual value '{3}'; kept as-is.",
+                                kvp.Key, i, mission.Mission, argStr));
                         }
                         if (argError != null)
                         {
@@ -1400,6 +1375,27 @@ namespace MobiusEditor.TiberianDawn
                 }
             }
             return teamTypes;
+        }
+
+        /// <summary>Whether the argument is one the editor offers for the order. The game acts on others too: a loop past the last order ends the team.</summary>
+        private bool IsUsualOrderArgument(TeamMission mission, int arg, int orderCount)
+        {
+            switch (mission.ArgType)
+            {
+                case TeamMissionArgType.Time:
+                case TeamMissionArgType.Tarcom:
+                    return arg >= 0;
+                case TeamMissionArgType.Waypoint:
+                    return arg >= -1 && arg < Map.Waypoints.Length;
+                case TeamMissionArgType.OptionsList:
+                    return mission.DropdownOptions.Any(option => option.Value == arg);
+                case TeamMissionArgType.MapCell:
+                    return arg >= 0 && arg < Map.Metrics.Length;
+                case TeamMissionArgType.MissionNumber:
+                    return arg >= 0 && arg <= orderCount;
+                default:
+                    return true;
+            }
         }
 
         private List<Trigger> LoadTriggers(INI ini, List<string> errors, ref bool modified)
@@ -1652,25 +1648,25 @@ namespace MobiusEditor.TiberianDawn
                 {
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps structure '{1}' in cell {2}; skipping.", infantryType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps overlay '{1}' in cell {2}; skipping.", infantryType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps terrain '{1}' in cell {2}; skipping.", infantryType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps unit '{1}' in cell {2}; skipping.", infantryType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps unknown techno in cell {1}; skipping.", infantryType.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", infantryType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("INFANTRY", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 int stoppingPos;
@@ -1713,9 +1709,9 @@ namespace MobiusEditor.TiberianDawn
                 }
                 if (infantryGroup.Infantry[stoppingPos] != null)
                 {
-                    errors.Add(String.Format("Infantry '{0}' overlaps another infantry at sub-position {1} in cell {2}; skipping.",
+                    errors.Add(String.Format("Infantry '{0}' overlaps another infantry at sub-position {1} in cell {2}; kept in the file but not shown on the map.",
                         infantryType.Name, stoppingPos, cell));
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("INFANTRY", kvp.Key, kvp.Value, "overlaps another infantry", true));
                     continue;
                 }
                 if (!caseTrigs.ContainsKey(tokens[7]))
@@ -1727,10 +1723,9 @@ namespace MobiusEditor.TiberianDawn
                 }
                 else if (!checkUnitTrigs.Contains(tokens[7]))
                 {
-                    errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} links to trigger '{3}' which does not contain an event applicable to infantry; clearing trigger.",
+                    errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} links to trigger '{3}' which does not contain an event applicable to infantry; kept as-is.",
                         infantryType.Name, cell, stoppingPos, tokens[7]));
-                    modified = true;
-                    tokens[7] = Trigger.None;
+                    tokens[7] = caseTrigs[tokens[7]];
                 }
                 else
                 {
@@ -1875,29 +1870,29 @@ namespace MobiusEditor.TiberianDawn
                     ICellOccupier techno = Map.Technos[cell];
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps structure '{1}' in cell {2}; skipping.", unitType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps overlay '{1}' in cell {2}; skipping.", unitType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps terrain '{1}' in cell {2}; skipping.", unitType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps infantry in cell {1}; skipping.", unitType.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps infantry in cell {1}; kept in the file but not shown on the map.", unitType.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps unit '{1}' in cell {2}; skipping.", unitType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps unknown techno in cell {1}; skipping.", unitType.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", unitType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("UNITS", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 if (!caseTrigs.ContainsKey(tokens[6]))
@@ -1909,10 +1904,9 @@ namespace MobiusEditor.TiberianDawn
                 }
                 else if (!checkUnitTrigs.Contains(tokens[6]))
                 {
-                    errors.Add(String.Format("Unit '{0}' on cell {1} links to trigger '{2}' which does not contain an event applicable to units; clearing trigger.",
+                    errors.Add(String.Format("Unit '{0}' on cell {1} links to trigger '{2}' which does not contain an event applicable to units; kept as-is.",
                         unitType.Name, cell, tokens[6]));
-                    modified = true;
-                    newUnit.Trigger = Trigger.None;
+                    newUnit.Trigger = caseTrigs[tokens[6]];
                 }
                 else
                 {
@@ -2032,29 +2026,29 @@ namespace MobiusEditor.TiberianDawn
                     ICellOccupier techno = Map.Technos[cell];
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps structure '{1}' in cell {2}; skipping.", aircraftType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps overlay '{1}' in cell {2}; skipping.", aircraftType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps terrain '{1}' in cell {2}; skipping.", aircraftType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps infantry in cell {1}; skipping.", aircraftType.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps infantry in cell {1}; kept in the file but not shown on the map.", aircraftType.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps unit '{1}' in cell {2}; skipping.", aircraftType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps unknown techno in cell {1}; skipping.", aircraftType.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", aircraftType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("AIRCRAFT", kvp.Key, kvp.Value, "overlaps another object", true));
                 }
             }
         }
@@ -2171,7 +2165,9 @@ namespace MobiusEditor.TiberianDawn
                 }
                 if (!Map.Buildings.CanAdd(cell, newBld)) // || !Map.Technos.CanAdd(cell, newBld, newBld.Type.BaseOccupyMask))
                 {
-                    Map.CheckBuildingBlockingCell(cell, buildingType, errors, ref modified);
+                    bool ignored = false;
+                    Map.CheckBuildingBlockingCell(cell, buildingType, errors, ref ignored, outcome: "kept in the file but not shown on the map");
+                    Map.UnknownEntries.Add(new UnknownEntry("STRUCTURES", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 Map.Buildings.Add(cell, newBld);
@@ -2184,10 +2180,9 @@ namespace MobiusEditor.TiberianDawn
                 }
                 else if (!checkStrcTrigs.Contains(tokens[5]))
                 {
-                    errors.Add(String.Format("Structure '{0}' on cell {1} links to trigger '{2}' which does not contain an event applicable to structures; clearing trigger.",
+                    errors.Add(String.Format("Structure '{0}' on cell {1} links to trigger '{2}' which does not contain an event applicable to structures; kept as-is.",
                         buildingType.Name, cell, tokens[5]));
-                    modified = true;
-                    newBld.Trigger = Trigger.None;
+                    newBld.Trigger = caseTrigs[tokens[5]];
                 }
                 else
                 {
@@ -2261,8 +2256,8 @@ namespace MobiusEditor.TiberianDawn
                 BuildingType buildingType = Map.BuildingTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault();
                 if (buildingType == null)
                 {
-                    errors.Add(String.Format("Base rebuild entry {0} references unknown structure '{1}'.", key, tokens[0]));
-                    modified = true;
+                    errors.Add(String.Format("Base rebuild entry {0} references unknown structure '{1}'; kept as-is.", key, tokens[0]));
+                    Map.UnknownEntries.Add(new UnknownEntry("Base", (curPriorityVal++).ToString(), value, "unknown type " + tokens[0]));
                     continue;
                 }
                 if (Globals.FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
@@ -2296,18 +2291,21 @@ namespace MobiusEditor.TiberianDawn
                 {
                     errors.Add(String.Format("Base rebuild entry '{0}', structure '{1}' cannot be placed at cell '{2}'; skipping.", key, buildingType.Name, cell));
                 }
+                int priority = curPriorityVal++;
                 Building toRebuild = new Building()
                 {
                     Type = buildingType,
                     House = HouseTypes.None,
                     Strength = 256,
                     Direction = Map.BuildingDirectionTypes.FirstOrDefault(),
-                    BasePriority = curPriorityVal++,
+                    BasePriority = priority,
                     IsPrebuilt = false
                 };
                 if (!Map.Buildings.CanAdd(location, toRebuild)) // || !Map.Technos.CanAdd(location, toRebuild, toRebuild.Type.BaseOccupyMask))
                 {
-                    Map.CheckBuildingBlockingCell(cell, buildingType, errors, ref modified, key);
+                    bool ignored = false;
+                    Map.CheckBuildingBlockingCell(cell, buildingType, errors, ref ignored, key, "kept in the rebuild list but not shown on the map");
+                    Map.UnknownEntries.Add(new UnknownEntry("Base", priority.ToString(), value, "overlaps another structure", true));
                     continue;
                 }
                 Map.Buildings.Add(location, toRebuild);
@@ -2375,32 +2373,29 @@ namespace MobiusEditor.TiberianDawn
                     string reportCell = blockingCell == -1 ? "<unknown>" : blockingCell.ToString();
                     if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps terrain '{2}' placed on cell {3} at cell {4}; skipping.", terrainType.Name, cell, terrain.Type.Name, placementCell, reportCell));
-                        modified = true;
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps terrain '{2}' placed on cell {3} at cell {4}; kept in the file but not shown on the map.", terrainType.Name, cell, terrain.Type.Name, placementCell, reportCell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps infantry at cell {2}; skipping.", terrainType.Name, cell, reportCell));
-                        modified = true;
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps infantry at cell {2}; kept in the file but not shown on the map.", terrainType.Name, cell, reportCell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps unit '{2}' at cell {3}; skipping.", terrainType.Name, cell, unit.Type.Name, reportCell));
-                        modified = true;
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps unit '{2}' at cell {3}; kept in the file but not shown on the map.", terrainType.Name, cell, unit.Type.Name, reportCell));
                     }
                     else
                     {
                         if (blockingCell != -1)
                         {
-                            errors.Add(String.Format("Terrain '{0}' placed on cell {1} overlaps unknown techno at cell {2}; skipping.", terrainType.Name, cell, reportCell));
-                            modified = true;
+                            errors.Add(String.Format("Terrain '{0}' placed on cell {1} overlaps unknown techno at cell {2}; kept in the file but not shown on the map.", terrainType.Name, cell, reportCell));
                         }
                         else
                         {
-                            errors.Add(String.Format("Terrain '{0}' placed on cell {1} crosses outside the map bounds; skipping.", terrainType.Name, cell));
-                            modified = true;
+                            errors.Add(String.Format("Terrain '{0}' placed on cell {1} crosses outside the map bounds; kept in the file but not shown on the map.", terrainType.Name, cell));
                         }
                     }
+                    Map.UnknownEntries.Add(new UnknownEntry("TERRAIN", cell.ToString(), kvp.Value, "overlaps another object", true));
+                    continue;
                 }
                 // Optional trigger
                 if (tokens.Length > 1)
@@ -2413,9 +2408,8 @@ namespace MobiusEditor.TiberianDawn
                     }
                     else if (!checkTerrTrigs.Contains(tokens[1]))
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} links to trigger '{2}' which does not contain an event applicable to terrain; clearing trigger.", terrainType.Name, cell, tokens[1]));
-                        modified = true;
-                        newTerr.Trigger = Trigger.None;
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} links to trigger '{2}' which does not contain an event applicable to terrain; kept as-is.", terrainType.Name, cell, tokens[1]));
+                        newTerr.Trigger = caseTrigs[tokens[1]];
                     }
                     else
                     {
@@ -2466,8 +2460,8 @@ namespace MobiusEditor.TiberianDawn
                     }
                     else
                     {
-                        errors.Add(String.Format("Overlay '{0}' references unknown overlay.", kvp.Value));
-                        modified = true;
+                        errors.Add(String.Format("Overlay '{0}' references unknown overlay; kept as-is.", kvp.Value));
+                        Map.UnknownEntries.Add(new UnknownEntry("OVERLAY", cell.ToString(), kvp.Value, "unknown type " + kvp.Value));
                     }
                     continue;
                 }
@@ -2482,18 +2476,18 @@ namespace MobiusEditor.TiberianDawn
                     string ovldesc = overlayType.IsWall ? "Wall" : "Solid overlay";
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("{0} '{1}' overlaps structure '{2}' at cell {3}; skipping.", ovldesc, overlayType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("{0} '{1}' overlaps structure '{2}' at cell {3}; kept in the file but not shown on the map.", ovldesc, overlayType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay ovl)
                     {
-                        errors.Add(String.Format("{0} '{1}' overlaps overlay '{2}' at cell {3}; skipping.", ovldesc, overlayType.Name, ovl.Type.Name, cell));
+                        errors.Add(String.Format("{0} '{1}' overlaps overlay '{2}' at cell {3}; kept in the file but not shown on the map.", ovldesc, overlayType.Name, ovl.Type.Name, cell));
                     }
                     else
                     {
                         // Should never happen since buildings are a separate layer now.
-                        errors.Add(String.Format("{0} '{1}' overlaps unknown techno in cell {2}; skipping.", ovldesc, overlayType.Name, cell));
+                        errors.Add(String.Format("{0} '{1}' overlaps unknown techno in cell {2}; kept in the file but not shown on the map.", ovldesc, overlayType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("OVERLAY", cell.ToString(), kvp.Value, "overlaps a structure", true));
                     continue;
                 }
                 Map.Overlay[cell] = new Overlay { Type = overlayType, Icon = 0 };
@@ -2580,8 +2574,8 @@ namespace MobiusEditor.TiberianDawn
                 }
                 if (!checkCellTrigs.Contains(kvp.Value))
                 {
-                    errors.Add(String.Format("Cell trigger {0} links to trigger '{1}' which does not contain a placeable event; skipping.", cell, kvp.Value));
-                    modified = true;
+                    errors.Add(String.Format("Cell trigger {0} links to trigger '{1}' which does not contain a placeable event; kept in the file but not shown on the map.", cell, kvp.Value));
+                    Map.UnknownEntries.Add(new UnknownEntry("CELLTRIGGERS", cell.ToString(), kvp.Value, "trigger without a cell event", true));
                     continue;
                 }
                 Map.CellTriggers[cell] = new CellTrigger(caseTrigs[kvp.Value]);
@@ -3446,7 +3440,7 @@ namespace MobiusEditor.TiberianDawn
 
         protected INISection SaveIniCellTriggers(INI ini, bool omitEmpty)
         {
-            if (omitEmpty && Map.CellTriggers.Count() == 0)
+            if (omitEmpty && Map.CellTriggers.Count() == 0 && !Map.UnknownEntries.Any(u => u.Section == "CELLTRIGGERS"))
             {
                 return null;
             }
@@ -3455,6 +3449,7 @@ namespace MobiusEditor.TiberianDawn
             {
                 cellTriggersSection[cell.ToString()] = cellTrigger.Trigger;
             }
+            AppendUnknownEntries(cellTriggersSection, "CELLTRIGGERS");
             return cellTriggersSection;
         }
 
@@ -3549,18 +3544,17 @@ namespace MobiusEditor.TiberianDawn
             }
             else
             {
-                var baseBuildings = Map.Buildings.OfType<Building>().Where(x => x.Occupier.BasePriority >= 0).OrderByDescending(x => x.Occupier.BasePriority).ToArray();
-                int baseIndex = baseBuildings.Length - 1;
-                foreach (var (location, building) in baseBuildings)
+                // Entries the map cannot show keep their place in the rebuild order among the placed ones.
+                var baseEntries = Map.Buildings.OfType<Building>().Where(x => x.Occupier.BasePriority >= 0)
+                    .Select(x => (Priority: x.Occupier.BasePriority, Value: String.Format("{0},{1}", x.Occupier.Type.Name.ToUpperInvariant(),
+                        ((x.Location.Y & 0x7F) << 24) | ((x.Location.X & 0x7F) << 8))))
+                    .Concat(Map.UnknownEntries.Where(u => u.Section == "Base").Select(u => (Priority: Int32.Parse(u.Key), u.Value)))
+                    .OrderBy(e => e.Priority).ToArray();
+                for (int baseIndex = baseEntries.Length - 1; baseIndex >= 0; baseIndex--)
                 {
-                    string key = baseIndex.ToString("D3");
-                    baseIndex--;
-                    baseSection[key] = String.Format("{0},{1}",
-                        building.Type.Name.ToUpperInvariant(),
-                        ((location.Y & 0x7F) << 24) | ((location.X & 0x7F) << 8)
-                    );
+                    baseSection[baseIndex.ToString("D3")] = baseEntries[baseIndex].Value;
                 }
-                baseSection["Count"] = baseBuildings.Length.ToString();
+                baseSection["Count"] = baseEntries.Length.ToString();
             }
             if (baseSectionOld != null)
             {
@@ -3736,6 +3730,7 @@ namespace MobiusEditor.TiberianDawn
                     overlayName = "TI" + rd.Next(1, 13);
                 overlaySection[cell.ToString()] = overlayName.ToUpperInvariant();
             }
+            AppendUnknownEntries(overlaySection, "OVERLAY");
             return overlaySection;
         }
 
@@ -4158,7 +4153,7 @@ namespace MobiusEditor.TiberianDawn
                     }
                     foreach (TeamTypeMission tm in tt.Missions)
                     {
-                        if (tm.Mission.ArgType == TeamMissionArgType.Waypoint)
+                        if (tm.Mission.ArgType == TeamMissionArgType.Waypoint && tm.Argument >= 0 && tm.Argument < Map.Waypoints.Length)
                         {
                             usedWaypoints.Add((int)tm.Argument);
                         }

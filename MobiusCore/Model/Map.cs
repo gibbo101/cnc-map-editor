@@ -1483,7 +1483,7 @@ namespace MobiusEditor.Model
                             i = tmArg - 1;
                         }
                         bool foundLoopPoint = false;
-                        for (int j = tmArg; j < endPoint; ++j)
+                        for (int j = Math.Max(0, tmArg); j < endPoint; ++j)
                         {
                             TeamTypeMission ttm2 = orders[j];
                             TeamMissionArgType tmArgTp2 = ttm2.Mission.ArgType;
