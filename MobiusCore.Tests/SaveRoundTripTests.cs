@@ -80,41 +80,6 @@ namespace MobiusCore.Tests
             return System.Text.Encoding.Latin1.GetBytes(text);
         }
 
-        // The Mono editor drops overlays that lie under a structure; ours keeps them as the map had them.
-        private static readonly HashSet<string> OverlaysUnderStructures = new HashSet<string>
-        {
-            "UGC_F1BE000000000002_0000000000000002_MAPDATA.MPR",
-            "UGC_F1BE000000000012_0000000000000012_MAPDATA.MPR",
-        };
-
-        private static byte[] Overlay(INI ini)
-        {
-            bool modified = false;
-            return INITools.DecompressLCWSection(ini["OverlayPack"], new CellMetrics(128, 128), 1, new List<string>(), ref modified);
-        }
-
-        private static INI ReadIni(string path)
-        {
-            INI ini = new INI();
-            ini.Parse(File.ReadAllText(path));
-            return ini;
-        }
-
-        private static void AssertSameButForKeptOverlays(string mapPath, string oraclePath, string outPath)
-        {
-            INI input = ReadIni(mapPath), oracle = ReadIni(oraclePath), saved = ReadIni(outPath);
-            byte[] had = Overlay(input), dropped = Overlay(oracle), kept = Overlay(saved);
-            int[] differing = Enumerable.Range(0, kept.Length).Where(i => kept[i] != dropped[i]).ToArray();
-            Assert.NotEmpty(differing);
-            Assert.All(differing, i => { Assert.Equal(0xFF, dropped[i]); Assert.Equal(had[i], kept[i]); });
-            foreach (INI ini in new[] { oracle, saved })
-            {
-                ini.Sections.Remove("OverlayPack");
-                ini.Sections.Remove("Digest");
-            }
-            Assert.Equal(oracle.ToString(), saved.ToString());
-        }
-
         /// <summary>The Mono editor drops trees that overlap something; ours writes each back once, as the map had it.</summary>
         private static byte[] WithoutKeptTerrain(byte[] saved, Map map, string mapName)
         {
@@ -138,11 +103,6 @@ namespace MobiusCore.Tests
             string outPath = TestPaths.Output(Path.Combine("saves", mapName));
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             plugin.Save(outPath, FileType.INI);
-            if (OverlaysUnderStructures.Contains(mapName))
-            {
-                AssertSameButForKeptOverlays(mapPath, oraclePath, outPath);
-                return;
-            }
             byte[] expected = WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), actual = WithoutKeptTerrain(File.ReadAllBytes(outPath), plugin.Map, mapName);
             if (!expected.SequenceEqual(actual))
             {
