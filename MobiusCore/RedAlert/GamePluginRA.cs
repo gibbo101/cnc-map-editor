@@ -451,7 +451,6 @@ namespace MobiusEditor.RedAlert
             extraIniText.Sections.Remove("Trigs");
             extraIniText.Sections.Remove("Template");
             extraIniText.Sections.Remove("MapPack");
-            extraIniText.Sections.Remove("TFTDTiles");
             extraIniText.Sections.Remove("Terrain");
             extraIniText.Sections.Remove("OverlayPack");
             extraIniText.Sections.Remove("Overlay");
@@ -873,7 +872,6 @@ namespace MobiusEditor.RedAlert
             SetMissionRules(ini, isSolo, expansionEnabled, errors, ref modified);
             Dictionary<string, string> caseTrigs = Trigger.None.Yield().Concat(triggers.Select(t => t.Name)).ToDictionary(t => t, StringComparer.OrdinalIgnoreCase);
             LoadMapPack(ini, errors, ref modified);
-            LoadTFTDTiles(ini, errors, ref modified);
             LoadSmudge(ini, errors, ref modified);
             HashSet<string> checkUnitTrigs = Trigger.None.Yield().Concat(Map.FilterUnitTriggers(triggers).Select(t => t.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             LoadUnits(ini, caseTrigs, checkUnitTrigs, errors, ref modified);
@@ -1402,79 +1400,8 @@ namespace MobiusEditor.RedAlert
             return triggers;
         }
 
-        /// <summary>First template ID of the Tiberian Factions TD-ported terrain range.</summary>
         /// <summary>Loading drops what the theatre can't draw only on the game's own theatres; a mod's DLL may draw more on its own.</summary>
         private bool FilterTheaterObjects => Globals.FilterTheaterObjects && Map.Theater.ModSource == null;
-
-
-        /// <summary>
-        /// Loads the Tiberian Factions [TFTDTiles] side-channel: the authentic TD-tile layer that
-        /// the mod's DLL renders over the vanilla-safe [MapPack] fallback. Same cell format as
-        /// MapPack (u16 type + u8 icon per cell); 0xFFFF means "no TD tile on this cell".
-        /// Cells carrying a TD tile override whatever MapPack put in the template layer, so the
-        /// editor edits the authentic layer and the fallback is re-synthesised on save.
-        /// </summary>
-        private void LoadTFTDTiles(INI ini, List<string> errors, ref bool modified)
-        {
-            INISection tdTilesSection = ini.Sections.Extract("TFTDTiles");
-            if (tdTilesSection == null)
-            {
-                return;
-            }
-            byte[] data = INITools.DecompressLCWSection(tdTilesSection, Map.Metrics, 3, errors, ref modified);
-            if (data == null)
-            {
-                return;
-            }
-            int width = Map.Metrics.Width;
-            int height = Map.Metrics.Height;
-            TemplateType[] templateTypes = Map.GetMapTemplateTypes();
-            int cellNr = 0;
-            using (BinaryReader reader = new BinaryReader(new MemoryStream(data)))
-            {
-                ushort[] cellTypes = new ushort[width * height];
-                for (int i = 0; i < cellTypes.Length; ++i)
-                {
-                    cellTypes[i] = reader.ReadUInt16();
-                }
-                for (int y = 0; y < height; ++y)
-                {
-                    for (int x = 0; x < width; ++x, ++cellNr)
-                    {
-                        ushort typeValue = cellTypes[cellNr];
-                        byte iconValue = reader.ReadByte();
-                        if (typeValue == 0xFFFF)
-                        {
-                            continue;
-                        }
-                        TemplateType templateType = typeValue >= templateTypes.Length ? null : templateTypes[typeValue];
-                        if (templateType == null)
-                        {
-                            errors.Add(String.Format("Unknown TD template value {0:X4} at cell {1} [{2},{3}]; skipping.", typeValue, cellNr, x, y));
-                            modified = true;
-                            continue;
-                        }
-                        if (templateType.Flags.HasFlag(TemplateTypeFlag.Clear) || templateType.Flags.HasFlag(TemplateTypeFlag.Group))
-                        {
-                            continue;
-                        }
-                        if (!templateType.ExistsInTheater && FilterTheaterObjects)
-                        {
-                            errors.Add(String.Format("TD template '{0}' at cell {1} [{2},{3}] is not available in the set theater; skipping.", templateType.Name.ToUpper(), cellNr, x, y));
-                            modified = true;
-                            continue;
-                        }
-                        if (iconValue >= templateType.NumIcons)
-                        {
-                            errors.Add(String.Format("TD template '{0}' at cell {1} [{2},{3}] has an icon set ({4}) that is outside its icons range; skipping.", templateType.Name.ToUpper(), cellNr, x, y, iconValue));
-                            modified = true;
-                            continue;
-                        }
-                        Map.Templates[y, x] = new Template { Type = templateType, Icon = iconValue };
-                    }
-                }
-            }
-        }
 
         private void LoadMapPack(INI ini, List<string> errors, ref bool modified)
         {
@@ -4386,7 +4313,6 @@ namespace MobiusEditor.RedAlert
                 }
                 ini.Sections.Remove("MapPack");
                 INITools.CompressLCWSection(ini.Sections.Add("MapPack"), stream.ToArray());
-                ini.Sections.Remove("TFTDTiles");
             }
         }
 

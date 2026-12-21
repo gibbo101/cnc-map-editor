@@ -113,6 +113,30 @@ namespace MobiusCore.Tests
             Assert.Equal(Tubes(map), Tubes(outPath));
         }
 
+        /// <summary>Red Alert's DLL reads terrain from [MapPack] only; an older mod's own tile layer rides along untouched.</summary>
+        [Fact]
+        public void ATileLayerNoLongerReadStaysInTheMapWithoutChangingItsTerrain()
+        {
+            EditorSession session = new EditorSession(TestPaths.GameDir, GameType.RedAlert, new[] { ModTheaterTests.TheaterMod() });
+            IGamePlugin plugin = session.New("TDTemperate", out _);
+            string path = TestPaths.Output("tftdtiles.ini"), outPath = TestPaths.Output("tftdtiles-saved.ini");
+            plugin.Map.Waypoints[0].Cell = 5000;
+            plugin.Map.Waypoints[1].Cell = 9000;
+            plugin.Save(path, FileType.INI);
+            byte[] tiles = Enumerable.Repeat((byte)0xFF, 128 * 128 * 3).ToArray();
+            (tiles[2 * 6000], tiles[2 * 6000 + 1], tiles[2 * 128 * 128 + 6000]) = (401 & 0xFF, 401 >> 8, 4);
+            INI layer = new INI();
+            INITools.CompressLCWSection(layer.Sections.Add("TFTDTiles"), tiles);
+            File.AppendAllText(path, "\r\n" + layer.ToString());
+
+            IGamePlugin loaded = session.Load(path, out _);
+            Assert.Null(loaded.Map.Templates[6000]);
+            loaded.SetExtraIniText(loaded.GetExtraIniText(), out _, out _);
+            loaded.Save(outPath, FileType.INI);
+            Assert.NotEmpty(SectionLines(File.ReadAllLines(path), "TFTDTiles"));
+            Assert.Equal(SectionLines(File.ReadAllLines(path), "TFTDTiles"), SectionLines(File.ReadAllLines(outPath), "TFTDTiles"));
+        }
+
         private static string[] SectionLines(string[] lines, string section)
         {
             int idx = System.Array.IndexOf(lines, "[" + section + "]");
