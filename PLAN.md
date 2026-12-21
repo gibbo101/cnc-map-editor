@@ -281,11 +281,11 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
    session, goes by GAME_NORMAL and a TF* file name. TF has the generator diff for it, stacked on `editor-theatres`
    (02abe147a). The colours themselves are on TF's `campaigns` branch. Merging both is Luke's call.
 6. The open items in the 2026-11-24 block below, and replacing the 31-map TF oracle pack.
-7. **GDI 2, "The Quiet Inheritance"** (2026-12-21): `~/Desktop/Tiberian Factions/campaigns/TFGDI02.INI`, built
-   by `tfgdi02-source/` as a two-seat co-op map the way the TD co-op pack's author scripts his (Luke: both players
-   get bases): Multi1/Multi2 `Side=GDI`, an MCV each, per-seat reinforcements, either seat falling loses, an
-   engineer capturing the depot's MSLO wins (`capture`). With the CnC network session for a LAN test. Gap: no GUI
-   or model field for `IsCoopMode` or a seat's `Side=`; the builder sets them as extra INI keys.
+7. **GDI 2, "The Quiet Inheritance"** (2026-12-21): `~/Desktop/Tiberian Factions/campaigns/TFGDI02.INI`, a
+   single-player base mission built by `tfgdi02-source/`: Spain's MCV, a Soviet depot whose MSLO an engineer
+   captures to win (`capture`). Playing it needs TF's DLL to make Spain act as GDI in TF solo missions (the CnC
+   network session's). Luke: TF's campaign is single-player and stays at GDI 1 and 2 for now, a test of getting
+   missions in game; the next release is the co-op campaigns and the third-party Dust campaigns.
 8. TD co-op pack fixes, done with the CnC network session: walls, seat credits and LVL tech level
    (coop-bundle e84cfaa3c) and the Zone_Span diagonal bridge fix (e7486fb6c, Deck-tested), both
    in `campaigns` at fa41691de, unpushed. Luke's calls: merging and pushing, the TD-faithful
