@@ -281,13 +281,13 @@ namespace MobiusEditor.Utility
             // 0. Overrides in actual program folder.
             if (File.Exists(rootPath))
             {
-                return File.Open(rootPath, FileMode.Open, FileAccess.Read);
+                return File.Open(rootPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             }
             // 1. Loose files in game files path
             string loosePath = PlatformPath.Resolve(Path.Combine(gamePath, path));
             if (File.Exists(loosePath))
             {
-                return File.Open(loosePath, FileMode.Open, FileAccess.Read);
+                return File.Open(loosePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             }
             // 2. Loose files in mod path
             if (modPathsPerGame != null && modPathsPerGame.TryGetValue(gameType, out string[] modPaths) && modPaths != null && modPaths.Length > 0)
@@ -297,7 +297,7 @@ namespace MobiusEditor.Utility
                     string modPath = PlatformPath.Resolve(Path.Combine(modFilePath, "ccdata", path));
                     if (File.Exists(modPath))
                     {
-                        return File.Open(modPath, FileMode.Open, FileAccess.Read);
+                        return File.Open(modPath, FileMode.Open, FileAccess.Read, FileShare.Read);
                     }
                 }
             }

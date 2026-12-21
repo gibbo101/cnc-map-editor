@@ -100,7 +100,7 @@ namespace MobiusEditor.Utility
             string loosePath = PlatformPath.Resolve(Path.Combine(looseFilePath, path));
             if (File.Exists(loosePath))
             {
-                return File.Open(loosePath, FileMode.Open, FileAccess.Read);
+                return File.Open(loosePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             }
             if (modPathsPerGame != null && modPathsPerGame.TryGetValue(CurrentGameType, out string[] modPaths) && modPaths != null && modPaths.Length > 0)
             {
@@ -109,7 +109,7 @@ namespace MobiusEditor.Utility
                     string modPath = PlatformPath.Resolve(Path.Combine(modFilePath, path));
                     if (File.Exists(modPath))
                     {
-                        return File.Open(modPath, FileMode.Open, FileAccess.Read);
+                        return File.Open(modPath, FileMode.Open, FileAccess.Read, FileShare.Read);
                     }
                 }
             }
