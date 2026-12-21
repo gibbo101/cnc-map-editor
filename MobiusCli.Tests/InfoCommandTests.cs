@@ -93,7 +93,7 @@ namespace MobiusCli.Tests
         public void ReportsWhichModsAMapNeeds()
         {
             string tfMap = System.Linq.Enumerable.First(System.Linq.Enumerable.OrderBy(
-                Directory.EnumerateFiles(TestPaths.TfMaps, "*.MPR"), f => f));
+                Directory.EnumerateFiles(TestPaths.TfRaTheatreMaps, "*.ini"), f => f));
             (int code, string stdout, string stderr) = Run("info", tfMap, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir);
             Assert.True(code == 0, stderr);
             Assert.Contains("requires mods: ", stdout);

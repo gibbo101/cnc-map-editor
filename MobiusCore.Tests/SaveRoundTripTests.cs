@@ -13,8 +13,8 @@ namespace MobiusCore.Tests
 {
     /// <summary>
     /// Loading and saving a map must produce exactly what the mono-hosted editor produces
-    /// (oracle/saves, from oracle/regen.sh). Covers the INI writer, LCW/UUBlock packing,
-    /// [MapPack]/[OverlayPack] and the mod's [TFTDTiles] layer.
+    /// (oracle/saves, from oracle/regen.sh). Covers the INI writer, LCW/UUBlock packing and
+    /// [MapPack]/[OverlayPack], on official maps and on a mod's maps with its own objects and overlay.
     /// </summary>
     [Trait("Category", "Oracle")]
     public class SaveRoundTripTests
@@ -24,9 +24,9 @@ namespace MobiusCore.Tests
 
         public static IEnumerable<object[]> CustomMaps()
         {
-            string dir = TestPaths.TfMaps;
+            string dir = TestPaths.TfRaTheatreMaps;
             if (!Directory.Exists(dir)) yield break;
-            foreach (string f in Directory.GetFiles(dir, "*.MPR").OrderBy(f => f)) yield return new object[] { Path.GetFileName(f) };
+            foreach (string f in Directory.GetFiles(dir, "*.ini").OrderBy(f => f)) yield return new object[] { Path.GetFileName(f) };
         }
 
         public static IEnumerable<object[]> OfficialMaps()
@@ -47,7 +47,7 @@ namespace MobiusCore.Tests
         [MemberData(nameof(CustomMaps))]
         public void SavedMapIsByteIdenticalToTheMonoEditorsSave(string mapName)
         {
-            RoundTrip(Path.Combine(TestPaths.TfMaps, mapName), TestPaths.Oracle(Path.Combine("saves", mapName)), mapName);
+            RoundTrip(Path.Combine(TestPaths.TfRaTheatreMaps, mapName), TestPaths.Oracle(Path.Combine("saves", mapName)), mapName);
         }
 
         /// <summary>Lines where this editor deliberately writes what the game reads instead of what the fork writes; a null line is left out.</summary>
