@@ -33,6 +33,10 @@ namespace MobiusEditor.RedAlert
         [DefaultValue(99)]
         public int TechLevel { get; set; }
 
+        /// <summary>False when the map leaves TechLevel out, so the game uses the scenario number; a save then leaves it out too.</summary>
+        [NonSerializedINIKey]
+        public bool HasTechLevel { get; set; } = true;
+
         [DefaultValue(0)]
         public int IQ { get; set; }
 

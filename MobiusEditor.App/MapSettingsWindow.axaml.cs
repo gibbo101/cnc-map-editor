@@ -155,6 +155,7 @@ namespace MobiusEditor.App
                         house.Allies = v.Allies;
                         if (house is RA.House ra)
                         {
+                            ra.HasTechLevel |= ra.TechLevel != v.TechLevel;
                             ra.TechLevel = v.TechLevel;
                             ra.IQ = v.IQ;
                             ra.MaxInfantry = v.MaxInfantry;

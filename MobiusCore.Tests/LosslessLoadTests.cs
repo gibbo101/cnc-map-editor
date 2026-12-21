@@ -113,6 +113,68 @@ namespace MobiusCore.Tests
             Assert.Equal(Tubes(map), Tubes(outPath));
         }
 
+        private static string[] SectionLines(string[] lines, string section)
+        {
+            int idx = System.Array.IndexOf(lines, "[" + section + "]");
+            Assert.True(idx >= 0, "no [" + section + "]");
+            return lines.Skip(idx + 1).TakeWhile(l => !l.StartsWith("[")).Where(l => l.Length > 0).ToArray();
+        }
+
+        /// <summary>scmm7ea with <paramref name="section"/> replaced by, or added as, the given lines.</summary>
+        private static string FixtureWithSection(string section, params string[] sectionLines)
+        {
+            System.Collections.Generic.List<string> lines = File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scmm7ea.ini")).ToList();
+            int start = lines.IndexOf("[" + section + "]");
+            if (start >= 0)
+            {
+                int end = lines.FindIndex(start + 1, l => l.StartsWith("["));
+                lines.RemoveRange(start, (end < 0 ? lines.Count : end) - start);
+            }
+            else
+            {
+                start = lines.Count;
+            }
+            lines.InsertRange(start, new[] { "[" + section + "]" }.Concat(sectionLines).Append(""));
+            string path = TestPaths.Output(section.ToLowerInvariant() + "-fixture.ini");
+            File.WriteAllLines(path, lines);
+            return path;
+        }
+
+        [Fact]
+        public void AHouseThatLeavesTechLevelOutSavesWithoutOne()
+        {
+            // The game gives such a house the scenario number, which the map cannot know; a fixed default would change it.
+            string path = FixtureWithSection("Greece", "Credits=10");
+            IGamePlugin plugin = EditorHost.Shared.Load(path, out _);
+            string outPath = TestPaths.Output("techlevel-fixture-saved.ini");
+            plugin.Save(outPath, FileType.INI);
+            string[] saved = File.ReadAllLines(outPath);
+            Assert.DoesNotContain(SectionLines(saved, "Greece"), l => l.StartsWith("TechLevel="));
+            Assert.Contains("TechLevel=15", SectionLines(saved, "USSR"));
+        }
+
+        [Fact]
+        public void ABriefingWithAGapInItsLineNumbersLoadsWhole()
+        {
+            string path = FixtureWithSection("Briefing", "1=First part.@@", "3=Third part,", "4=and the end.");
+            IGamePlugin plugin = EditorHost.Shared.Load(path, out _);
+            Assert.Equal("First part." + System.Environment.NewLine + System.Environment.NewLine + "Third part, and the end.",
+                plugin.Map.BriefingSection.Briefing);
+        }
+
+        [Fact]
+        public void ABaseEntryOverlappingABuildingSurvivesASaveInItsPlace()
+        {
+            // V01 sits on 9017 and V02 on 9531; the POWR entry shares V01's cell, so it cannot be placed on the map.
+            string path = FixtureWithSection("Base", "Player=BadGuy", "Count=3", "000=V01,9017", "001=POWR,9017", "002=V02,9531");
+            IGamePlugin plugin = EditorHost.Shared.Load(path, out string[] errors);
+            Assert.Contains(errors, e => e.Contains("POWR"));
+            string outPath = TestPaths.Output("base-fixture-saved.ini");
+            plugin.Save(outPath, FileType.INI);
+            Assert.Equal(new[] { "Player=BadGuy", "Count=3", "000=V01,9017", "001=POWR,9017", "002=V02,9531" },
+                SectionLines(File.ReadAllLines(outPath), "Base"));
+        }
+
         [Fact]
         public void UnknownStructureIsReportedNotDropped()
         {

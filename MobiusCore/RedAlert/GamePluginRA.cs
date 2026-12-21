@@ -2637,8 +2637,8 @@ namespace MobiusEditor.RedAlert
                 BuildingType buildingType = Map.BuildingTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault();
                 if (buildingType == null)
                 {
-                    errors.Add(String.Format("Base rebuild entry {0} references unknown structure '{1}'.", key, tokens[0]));
-                    modified = true;
+                    errors.Add(String.Format("Base rebuild entry {0} references unknown structure '{1}'; kept as-is.", key, tokens[0]));
+                    Map.UnknownEntries.Add(new UnknownEntry("Base", (curPriorityVal++).ToString(), value, "unknown type " + tokens[0]));
                     continue;
                 }
                 if (FilterTheaterObjects && buildingType.IsTheaterDependent && !buildingType.ExistsInTheater)
@@ -2667,15 +2667,21 @@ namespace MobiusEditor.RedAlert
                     }
                     continue;
                 }
-                Map.Buildings.Add(cell, new Building()
+                int priority = curPriorityVal++;
+                Building placeholder = new Building()
                 {
                     Type = buildingType,
                     House = basePlayer,
                     Strength = 256,
                     Direction = Map.BuildingDirectionTypes.FirstOrDefault(),
-                    BasePriority = curPriorityVal++,
+                    BasePriority = priority,
                     IsPrebuilt = false
-                });
+                };
+                if (!Map.Buildings.Add(cell, placeholder))
+                {
+                    errors.Add(String.Format("Base rebuild entry {0}, structure '{1}' on cell {2}, overlaps another structure; kept in the rebuild list but not shown on the map.", key, tokens[0], cell));
+                    Map.UnknownEntries.Add(new UnknownEntry("Base", priority.ToString(), value, "overlaps another structure"));
+                }
             }
             foreach (KeyValuePair<string, string> kvp in baseSection)
             {
@@ -2990,15 +2996,8 @@ namespace MobiusEditor.RedAlert
             }
             else
             {
-                List<string> briefLines = new List<string>();
-                int line = 1;
-                string lineStr;
-                // Only take consecutive numbers; if one is missing, abort.
-                while (briefingSection.Keys.Contains(lineStr = line.ToString()))
-                {
-                    briefLines.Add(briefingSection[lineStr].Trim());
-                    line++;
-                }
+                // Every numbered line in file order, gaps included, as the game's Get_TextBlock reads them.
+                List<string> briefLines = briefingSection.Where(kvp => Regex.IsMatch(kvp.Key, "^\\d+$")).Select(kvp => kvp.Value.Trim()).ToList();
                 Map.BriefingSection.Briefing = breaksWithTrim.Replace(String.Join(" ", briefLines), Environment.NewLine);
             }
             briefingSection.Remove("Text");
@@ -3050,6 +3049,7 @@ namespace MobiusEditor.RedAlert
         private INISection ParseHouseSection(INI ini, House house, string section, Dictionary<string, string> correctedEdges, string defaultEdge, List<string> errors, ref bool modified)
         {
             List<(string, string)> newErrors = new List<(string, string)>();
+            house.HasTechLevel = ini.Sections[section]?.Keys.Contains("TechLevel") ?? true;
             INISection houseSection = INITools.ParseAndLeaveRemainder(ini, section, house, new MapContext(Map, true), newErrors);
             if (newErrors.Count > 0)
             {
@@ -4050,22 +4050,18 @@ namespace MobiusEditor.RedAlert
                 CleanBaseSection(ini, baseSectionOld);
             }
             INISection baseSection = ini.Sections.Add("Base");
-            var baseBuildings = Map.Buildings.OfType<Building>().Where(x => x.Occupier.BasePriority >= 0).OrderBy(x => x.Occupier.BasePriority).ToArray();
+            // Entries the map cannot show keep their place in the rebuild order among the placed ones.
+            var baseEntries = Map.Buildings.OfType<Building>().Where(x => x.Occupier.BasePriority >= 0)
+                .Select(x => (Priority: x.Occupier.BasePriority, Value: Map.Metrics.GetCell(x.Location, out int cell)
+                    ? String.Format("{0},{1}", x.Occupier.Type.Name.ToUpperInvariant(), cell) : null))
+                .Where(e => e.Value != null)
+                .Concat(Map.UnknownEntries.Where(u => u.Section == "Base").Select(u => (Priority: Int32.Parse(u.Key), u.Value)))
+                .OrderBy(e => e.Priority).ToArray();
             baseSection["Player"] = Map.BasicSection.BasePlayer;
-            baseSection["Count"] = baseBuildings.Length.ToString();
-            int baseIndex = 0;
-            foreach (var (location, building) in baseBuildings)
+            baseSection["Count"] = baseEntries.Length.ToString();
+            for (int baseIndex = 0; baseIndex < baseEntries.Length; baseIndex++)
             {
-                if (!Map.Metrics.GetCell(location, out int cell))
-                {
-                    continue;
-                }
-                string key = baseIndex.ToString("D3");
-                baseIndex++;
-                baseSection[key] = String.Format("{0},{1}",
-                    building.Type.Name.ToUpperInvariant(),
-                    cell
-                );
+                baseSection[baseIndex.ToString("D3")] = baseEntries[baseIndex].Value;
             }
             if (baseSectionOld != null)
             {
@@ -4199,6 +4195,10 @@ namespace MobiusEditor.RedAlert
                 bool enabled = house.Enabled;
                 string name = gameHouse.Type.Name;
                 INISection houseSection = INITools.FillAndReAdd(ini, gameHouse.Type.Name, gameHouse, new MapContext(Map, false), enabled);
+                if (houseSection != null && !gameHouse.HasTechLevel)
+                {
+                    houseSection.Remove("TechLevel");
+                }
                 // Current house is not in its own alliances list. Fix that.
                 if (houseSection != null && !gameHouse.Allies.Contains(gameHouse.Type.ID))
                 {
