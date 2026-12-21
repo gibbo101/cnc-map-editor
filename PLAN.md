@@ -255,13 +255,11 @@ Dust campaigns (Red Dust, Tiberian Dust); TF's own campaign holds at two test mi
 and Tiberian Dust were audited for the CnC network session, which ships them as DUST1xx/2xx and
 TFDU3xx. Tiberian Dust goes through TF's `td_sp_convert.py`, written here and committed there.
 Red Dust round trips now keep the rebuild list, a gapped briefing and absent tech levels whole
-(f0877a4). **Waiting on Luke:** RA's `CarryOverMoney` is a fixed-point fraction (`0.25`, `1`), but
-the fork saves EA's `0.25` as `25`, which the game caps at 100%. The fix is
-`artifacts/carryover-fraction.patch` (tests included); it breaks the oracle on scm01ea and
-scm03ea, so whether to diverge from the fork there is his call.
-Manifests can now declare `terrain` (6f87f83); TF emits its ten desert trees and rocks from the
-DLL's tables. TIB01 on the TD slots needs a TF tileset copy (`TD_TERRAIN_DESERT.XML` etc.) that
-adds the tile; check the editor draws it once TF ships one.
+(f0877a4). CarryOverMoney saves as the game reads it (ec10411, Luke's call): twelve EA maps
+are listed in SaveRoundTripTests as deliberate departures from the fork. Manifests declare
+`terrain` (6f87f83) and a theatre's `overlay_art` (63f9c6c); TF emits the ten desert
+types, and its DLL draws TIB01 on TD theatres as TI1-TI12, which `overlay_art` matches once TF's
+manifest carries it.
 
 ## Earlier (2026-12-18 — TF campaigns begin; TD theatres open)
 
