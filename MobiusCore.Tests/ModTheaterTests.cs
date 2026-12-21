@@ -71,6 +71,17 @@ namespace MobiusCore.Tests
         }
 
         [Fact]
+        public void APickUsesTheCellNumberOfTheGridTheModsDllDeclares()
+        {
+            JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(VariantMod(), "mapeditor.json")));
+            manifest["map"] = JObject.Parse("{\"grid\":256,\"ini_format\":4}");
+            IGamePlugin plugin = Session(WriteMod("VariantBigGridMod", manifest)).New("Desert", out _);
+            Assert.Equal(128, plugin.Map.Metrics.Width);
+            Assert.Equal(256, plugin.Map.EngineCellWidth);
+            Assert.Equal(128, Session(VariantMod()).New("Desert", out _).Map.EngineCellWidth);
+        }
+
+        [Fact]
         public void TiberiumOnATheatreWithoutVariantArtKeepsItsOwnArt()
         {
             IGamePlugin plugin = Session(VariantMod()).New("TDTemperate", out _);

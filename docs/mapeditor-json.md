@@ -32,7 +32,8 @@ is ignored with a warning. With it loaded, the editor makes new maps past 126 ce
 (`cncmap new --grid 256`, the New dialog's larger sizes) and saves them as format 4, and
 `cncmap info` lists the mod under `requires mods`. Format-4 maps open whether or not a mod
 declares the grid, but without one `validate` reports them as a problem: the stock game can't
-load them. Maps that fit the 128 grid stay format 3.
+load them. Maps that fit the 128 grid stay format 3. Per-cell art picks number cells on the 256
+grid on every map.
 
 ## `theaters`
 
@@ -51,7 +52,8 @@ files. Templates on it save their ids straight into `[MapPack]`.
 `overlay_art` is optional: `{ "tib01": { "art": "ti", "variants": 12 } }` draws that overlay on
 the theatre from the tiles `ti1` to `ti12`, as a DLL does that sends the launcher other art
 there. A cell takes tile `art` + (1 + ((cell * 2654435761) >> 20) % `variants`), in unsigned
-32-bit arithmetic with `cell = y * grid width + x`, at its density frame. Maps still store the
+32-bit arithmetic with `cell = y * grid width + x`, at its density frame. The grid width is
+the DLL's: 256 when a loaded manifest's `map` declares that grid, whatever the map's own size. Maps still store the
 overlay under its own name.
 
 ## `houses`
@@ -192,7 +194,8 @@ format 1): `remap_table`, `no_image_rule`.
   it the sprite is fitted into its one cell, as Mobius draws every overlay.
 - `layouts` — optional, for resources: the art holds that many sets of 12 density stages, and a
   cell's frame is `stage + 12 * layout`, `layout = ((cell * 2654435761) >> 16) % layouts` in
-  unsigned 32-bit arithmetic, `cell = y * grid width + x`. Without it the frame is the stage.
+  unsigned 32-bit arithmetic, `cell = y * grid width + x` on the DLL's grid, as for a theatre's
+  `overlay_art`. Without it the frame is the stage.
 - A save writes a mod overlay's own id. Stock ore and gems are folded into one id each for
   compression, as Mobius does; a mod's never are.
 - An overlay id in a map that no loaded manifest declares is kept as an unknown entry and

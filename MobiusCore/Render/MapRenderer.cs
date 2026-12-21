@@ -360,7 +360,7 @@ namespace MobiusEditor.Render
                     bool paintAsOverlay = overlay.Type.IsOverlay && (layers & MapLayerFlag.Overlay) != MapLayerFlag.None;
                     if (paintAsWall || paintAsResource || paintAsOverlay)
                     {
-                        overlappingRenderList.Add(RenderOverlay(gameInfo, location, map.Bounds, tileSize, tileScale, overlay, false, map.Metrics.Width));
+                        overlappingRenderList.Add(RenderOverlay(gameInfo, location, map.Bounds, tileSize, tileScale, overlay, false, map.EngineCellWidth));
                         paintedOverlay.Add((overlay, location));
                     }
                 }

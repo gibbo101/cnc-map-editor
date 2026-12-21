@@ -232,6 +232,10 @@ namespace MobiusEditor.Model
 
         public readonly BasicSection BasicSection;
 
+        /// <summary>The width of the grid the game's DLL numbers cells on, for per-cell art picks; the map's own width unless a mod widens it.</summary>
+        public int EngineCellWidth { get => engineCellWidth ?? Metrics.Width; set => engineCellWidth = value; }
+        private int? engineCellWidth;
+
         public readonly MapSection MapSection;
 
         public readonly BriefingSection BriefingSection = new BriefingSection();

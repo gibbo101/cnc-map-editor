@@ -718,6 +718,10 @@ namespace MobiusEditor.RedAlert
                 mapUnitTypes, buildingTypes, TeamMissionTypes.GetTypes(),
                 technoTypes, waypoints, movieTypes, movieEmpty, themeEmpty.Yield().Concat(themeTypes), themeEmpty,
                 Constants.DefaultDropZoneRadius, Constants.DefaultGapRadius, Constants.DefaultJamRadius, Constants.DefaultGoldValue, Constants.DefaultGemValue);
+            if (manifests.Any(m => m.DeclaresBigGrid))
+            {
+                Map.EngineCellWidth = Constants.BigGridSize.Width;
+            }
             Map.BasicSection.PropertyChanged += BasicSection_PropertyChanged;
             Map.MapSection.PropertyChanged += MapSection_PropertyChanged;
             if (mapImage)
