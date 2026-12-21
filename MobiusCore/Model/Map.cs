@@ -2367,7 +2367,19 @@ namespace MobiusEditor.Model
                     }
                 }
             }
+            foreach ((string name1, string name2) in renameActions.Where(r => !Trigger.IsEmpty(r.Name1)))
+            {
+                SetUnknownEntries(UnknownEntries.Select(u => u.WithTriggerRenamed(name1, name2)).Where(u => u != null));
+            }
             CleanUpTriggers(newTriggers, undoList, redoList, cellTriggerLocations);
+        }
+
+        /// <summary>Replaces the kept entries with another version of them, as an edit or its undo does.</summary>
+        public void SetUnknownEntries(IEnumerable<UnknownEntry> entries)
+        {
+            UnknownEntry[] replacement = entries.ToArray();
+            UnknownEntries.Clear();
+            UnknownEntries.AddRange(replacement);
         }
 
         private void CleanUpTriggers(List<Trigger> triggers, Dictionary<object, string> undoList, Dictionary<object, string> redoList, Dictionary<CellTrigger, int> cellTriggerLocations)

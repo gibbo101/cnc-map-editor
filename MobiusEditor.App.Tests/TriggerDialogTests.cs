@@ -149,6 +149,48 @@ namespace MobiusEditor.App.Tests
         }
 
         [AvaloniaFact]
+        public void AnUnlistedPreferredTargetSurvivesOk()
+        {
+            MainWindow window = Open();
+            window.Document.Map.Triggers = new System.Collections.Generic.List<Trigger> { new Trigger { Name = "pref", House = "Spain" } };
+            window.Document.Map.Triggers[0].Action1.ActionType = RA.ActionTypes.TACTION_PREFERRED_TARGET;
+            window.Document.Map.Triggers[0].Action1.Data = 200;
+            TriggersWindow dialog = window.OpenTriggersDialog();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("200", dialog.FindControl<ComboBox>("Action1Value").SelectedItem);
+            dialog.FindControl<Button>("OkButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(200, window.Document.Map.Triggers.Single().Action1.Data);
+        }
+
+        [AvaloniaFact]
+        public void SelectingAnOrderShowsItsOwnTargetAndUpdateKeepsIt()
+        {
+            MainWindow window = Open();
+            TeamTypesWindow dialog = window.OpenTeamsDialog();
+            Dispatcher.UIThread.RunJobs();
+            Avalonia.Interactivity.RoutedEventArgs click = new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent);
+            dialog.FindControl<Button>("AddButton").RaiseEvent(click);
+            Dispatcher.UIThread.RunJobs();
+            TeamMission attack = window.Document.Map.TeamMissionTypes.Single(m => m.ID == RA.TeamMissionTypes.Attack.ID);
+            dialog.FindControl<ComboBox>("MissionCombo").SelectedItem = attack.Mission;
+            dialog.FindControl<Button>("MissionAddButton").RaiseEvent(click);
+            dialog.FindControl<Button>("MissionAddButton").RaiseEvent(click);
+            dialog.Selected.Missions[0].Argument = 3;
+            dialog.Selected.Missions[1].Argument = 200;
+            ListBox rows = dialog.FindControl<ListBox>("MissionList");
+            foreach (int row in new[] { 0, 1 })
+            {
+                rows.SelectedIndex = row;
+                Dispatcher.UIThread.RunJobs();
+                dialog.FindControl<Button>("MissionUpdateButton").RaiseEvent(click);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Equal(new[] { 3, 200 }, dialog.Selected.Missions.Select(m => m.Argument));
+            dialog.FindControl<Button>("CancelButton").RaiseEvent(click);
+        }
+
+        [AvaloniaFact]
         public void CancelLeavesTheMapUntouched()
         {
             MainWindow window = Open();
