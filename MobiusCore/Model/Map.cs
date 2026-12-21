@@ -660,6 +660,7 @@ namespace MobiusEditor.Model
                 }
                 foreach (OverlayType overlayType in OverlayTypes)
                 {
+                    overlayType.VariantArt = Theater.OverlayArt != null && Theater.OverlayArt.TryGetValue(overlayType.Name, out var variant) ? variant : ((string, int)?)null;
                     overlayType.Init(gameInfo);
                 }
                 string th = Theater.Name;

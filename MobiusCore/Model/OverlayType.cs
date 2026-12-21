@@ -80,12 +80,25 @@ namespace MobiusEditor.Model
         public int Layouts { get; set; } = 1;
         public const int StagesPerLayout = 12;
 
+        /// <summary>On the current theatre, the art prefix and count of numbered tiles this overlay draws from; null for its own art.</summary>
+        public (string Art, int Variants)? VariantArt { get; set; }
+
         /// <summary>The art frame for a stage on a cell: stage + 12 * ((cell * 2654435761) >> 16) % Layouts, in 32-bit arithmetic.</summary>
         public int FrameFor(int stage, int cell)
         {
             if (Layouts <= 1) return stage;
             uint layout = (unchecked((uint)cell * 2654435761u) >> 16) % (uint)Layouts;
             return stage + StagesPerLayout * (int)layout;
+        }
+
+        /// <summary>The tile and frame for a stage on a cell; with variant art, tile art + (1 + ((cell * 2654435761) >> 20) % variants) at the stage.</summary>
+        public (string Name, int Frame) ArtFor(int stage, int cell)
+        {
+            if (VariantArt is (string art, int variants))
+            {
+                return (art + (1 + (unchecked((uint)cell * 2654435761u) >> 20) % (uint)variants), stage);
+            }
+            return (GraphicsSource, FrameFor(stage, cell));
         }
         public bool[,] OccupyMask => new bool[1, 1] { { true } };
         public bool[,] BaseOccupyMask => new bool[1, 1] { { true } };
@@ -188,7 +201,7 @@ namespace MobiusEditor.Model
         public void Init(GameInfo gameInfo)
         {
             InitDisplayName();
-            this.ExistsInTheater = Globals.TheTilesetManager.TileExists(this.GraphicsSource);
+            this.ExistsInTheater = Globals.TheTilesetManager.TileExists(VariantArt is (string art, _) ? art + "1" : this.GraphicsSource);
             var oldImage = this.Thumbnail;
             var tileSize = Globals.PreviewTileSize;
             Bitmap th = new Bitmap(tileSize.Width, tileSize.Height);

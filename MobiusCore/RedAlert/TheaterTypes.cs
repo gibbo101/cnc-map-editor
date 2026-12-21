@@ -79,7 +79,7 @@ namespace MobiusEditor.RedAlert
         /// </summary>
         private static TheaterType ForMod(ManifestTheater mt, string modName)
         {
-            return mt.Type ??= new TheaterType((sbyte)mt.Slot, mt.Name, "temperat", "tem", 1, true, mt.Tileset, commonTilesets) { ModSource = modName };
+            return mt.Type ??= new TheaterType((sbyte)mt.Slot, mt.Name, "temperat", "tem", 1, true, mt.Tileset, commonTilesets) { ModSource = modName, OverlayArt = mt.OverlayArt };
         }
     }
 }

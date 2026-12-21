@@ -124,6 +124,8 @@ namespace MobiusEditor.Headless
         public string Name { get; set; }
         /// <summary>Resolved by the session from the mod's launcher data; null when the slot has none.</summary>
         public string Tileset { get; set; }
+        /// <summary>Overlays drawn on this theatre from numbered variant tiles: overlay name to (art prefix, variant count).</summary>
+        public Dictionary<string, (string Art, int Variants)> OverlayArt { get; set; } = new Dictionary<string, (string, int)>(StringComparer.OrdinalIgnoreCase);
         /// <summary>The engine theatre built from this entry, once.</summary>
         public Model.TheaterType Type { get; set; }
     }
@@ -364,7 +366,17 @@ namespace MobiusEditor.Headless
         {
             int slot = Required<int>(o, "slot");
             if (slot < 3) throw new ArgumentException("slots 0 to 2 are the game's own theatres");
-            return new ManifestTheater { Slot = slot, Name = Required<string>(o, "name") };
+            ManifestTheater theater = new ManifestTheater { Slot = slot, Name = Required<string>(o, "name") };
+            if (o["overlay_art"] is JObject art)
+            {
+                foreach (var (overlay, value) in art)
+                {
+                    int variants = Required<int>((JObject)value, "variants");
+                    if (variants <= 0) throw new FormatException($"overlay_art {overlay}: variants {variants} must be positive");
+                    theater.OverlayArt[overlay] = (Required<string>((JObject)value, "art"), variants);
+                }
+            }
+            return theater;
         }
 
         /// <summary>Every named entry carries text_id, display_name, or both; neither is an error.</summary>

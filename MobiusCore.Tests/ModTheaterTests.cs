@@ -49,6 +49,34 @@ namespace MobiusCore.Tests
             {""id"":36,""name"":""rock1"",""text_id"":""TEXT_PROP_TITLE_ROCK"",""width"":2,""height"":2,""occupy_mask"":""00 11"",""center"":[33,41],""theaters"":[""Desert""]},
             {""id"":37,""name"":""rock2"",""display_name"":""Rock"",""width"":3,""height"":1,""occupy_mask"":""110"",""theaters"":[""Winter""]}]");
 
+        public static string VariantMod() => WriteMod("VariantMod", new JObject
+        {
+            ["format"] = 1,
+            ["game_type"] = "RA",
+            ["theaters"] = JArray.Parse(@"[{""slot"":3,""name"":""Desert"",""overlay_art"":{""tib01"":{""art"":""ti"",""variants"":12}}},
+                {""slot"":4,""name"":""TDTemperate""}]"),
+        });
+
+        [Theory]
+        [InlineData(0, 0)]
+        [InlineData(8770, 11)]
+        [InlineData(12345, 4)]
+        public void TiberiumOnATheatreWithVariantArtDrawsFromTheCellsPickWithItsDensityFrame(int cell, int stage)
+        {
+            IGamePlugin plugin = Session(VariantMod()).New("Desert", out _);
+            OverlayType tib = plugin.Map.OverlayTypes.Single(t => t.Name == "tib01");
+            Assert.True(tib.ExistsInTheater);
+            uint pick = 1 + (unchecked((uint)cell * 2654435761u) >> 20) % 12;
+            Assert.Equal(("ti" + pick, stage), tib.ArtFor(stage, cell));
+        }
+
+        [Fact]
+        public void TiberiumOnATheatreWithoutVariantArtKeepsItsOwnArt()
+        {
+            IGamePlugin plugin = Session(VariantMod()).New("TDTemperate", out _);
+            Assert.Equal(("tib01", 3), plugin.Map.OverlayTypes.Single(t => t.Name == "tib01").ArtFor(3, 8770));
+        }
+
         public static string TerrainMod() => WriteMod("TerrainMod", new JObject
         {
             ["format"] = 1,

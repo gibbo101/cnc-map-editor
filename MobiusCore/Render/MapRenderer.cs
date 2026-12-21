@@ -581,7 +581,11 @@ namespace MobiusEditor.Render
             int icon = ovtype.IsConcrete || ovtype.IsResource || ovtype.IsWall || ovtype.ForceTileNr == -1 ? overlay.Icon : ovtype.ForceTileNr;
             if (ovtype.IsResource && gridWidth > 0)
             {
-                icon = ovtype.FrameFor(icon, topLeft.Y * gridWidth + topLeft.X);
+                (name, icon) = ovtype.ArtFor(icon, topLeft.Y * gridWidth + topLeft.X);
+            }
+            else if (ovtype.VariantArt is (string art, _))
+            {
+                name = art + "1";
             }
             bool isTeleport = gameInfo != null && gameInfo.GameType == GameType.SoleSurvivor && ovtype == SoleSurvivor.OverlayTypes.Teleport && Globals.AdjustSoleTeleports;
             bool success = Globals.TheTilesetManager.GetTileData(name, icon, out Tile tile, true, false);

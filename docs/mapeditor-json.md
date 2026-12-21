@@ -48,6 +48,12 @@ file leaves empty, or a mod without the file, drops the entry with a warning. A 
 replaces a built-in one with the same name or slot, and borrows Red Alert temperate's classic
 files. Templates on it save their ids straight into `[MapPack]`.
 
+`overlay_art` is optional: `{ "tib01": { "art": "ti", "variants": 12 } }` draws that overlay on
+the theatre from the tiles `ti1` to `ti12`, as a DLL does that sends the launcher other art
+there. A cell takes tile `art` + (1 + ((cell * 2654435761) >> 20) % `variants`), in unsigned
+32-bit arithmetic with `cell = y * grid width + x`, at its density frame. Maps still store the
+overlay under its own name.
+
 ## `houses`
 
 ```json
