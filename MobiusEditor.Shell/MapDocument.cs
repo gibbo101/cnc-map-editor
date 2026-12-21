@@ -192,15 +192,8 @@ namespace MobiusEditor.Shell
         {
             RequireOpen();
             if (type == null) return null;
-            Unit unit = new Unit
-            {
-                Type = type,
-                House = PlacementHouse,
-                Strength = 256,
-                Direction = Map.UnitDirectionTypes.First(d => d.Facing == FacingType.North),
-                Mission = Map.GetDefaultMission(type),
-            };
-            if (!Map.Technos.Add(location, unit)) return null;
+            Unit unit = ObjectEdit.PlaceUnit(Map, type, PlacementHouse, location);
+            if (unit == null) return null;
             TrackOccupier(unit, location, added: true);
             return unit;
         }
@@ -225,37 +218,10 @@ namespace MobiusEditor.Shell
         {
             RequireOpen();
             if (type == null || !Map.Metrics.GetCell(location, out int cell)) return null;
-            ICellOccupier techno = Map.Technos[cell];
-            InfantryGroup group;
-            if (techno == null)
-            {
-                group = new InfantryGroup();
-                if (!Map.Technos.Add(location, group)) return null;
-            }
-            else if (techno is InfantryGroup existing)
-            {
-                group = existing;
-            }
-            else
-            {
-                return null;
-            }
-            int stop = subPixel.HasValue
-                ? InfantryGroup.ClosestStoppingTypes(subPixel.Value).Cast<int>().Where(i => group.Infantry[i] == null).DefaultIfEmpty(-1).First()
-                : Array.FindIndex(group.Infantry, i => i == null);
-            if (stop < 0)
-            {
-                return null;
-            }
-            Infantry infantry = new Infantry(group)
-            {
-                Type = type,
-                House = PlacementHouse,
-                Strength = 256,
-                Direction = Map.UnitDirectionTypes.First(d => d.Facing == FacingType.North),
-                Mission = Map.GetDefaultMission(type),
-            };
-            group.Infantry[stop] = infantry;
+            Infantry infantry = ObjectEdit.PlaceInfantry(Map, type, PlacementHouse, location,
+                subPixel.HasValue ? InfantryGroup.ClosestStoppingTypes(subPixel.Value).Cast<int>() : null);
+            if (infantry == null) return null;
+            int stop = infantry.InfantryGroup.GetLocation(infantry);
             TrackInfantry(location, cell, stop, infantry, added: true);
             return infantry;
         }
@@ -271,11 +237,7 @@ namespace MobiusEditor.Shell
                 : Array.FindIndex(group.Infantry, i => i != null);
             if (stop < 0) return;
             Infantry infantry = group.Infantry[stop];
-            group.Infantry[stop] = null;
-            if (group.Infantry.All(i => i == null))
-            {
-                Map.Technos.Remove(group);
-            }
+            ObjectEdit.RemoveInfantry(Map, group, stop);
             TrackInfantry(location, cell, stop, infantry, added: false);
         }
 
@@ -299,14 +261,7 @@ namespace MobiusEditor.Shell
             }
             void Take()
             {
-                if (map.Technos[cell] is InfantryGroup group)
-                {
-                    group.Infantry[stop] = null;
-                    if (group.Infantry.All(i => i == null))
-                    {
-                        map.Technos.Remove(group);
-                    }
-                }
+                if (map.Technos[cell] is InfantryGroup group) ObjectEdit.RemoveInfantry(map, group, stop);
                 plugin.Dirty = true;
                 dirtyCells.Add(location);
             }
@@ -361,10 +316,8 @@ namespace MobiusEditor.Shell
             Dictionary<Building, int> prioritiesBefore = null, prioritiesAfter = null;
             if (techno is Building building)
             {
-                ObjectPropertiesPresenter.NormalizeBuilding(Plugin, building);
                 prioritiesBefore = BasePriorities();
-                if (building.BasePriority >= 0) ObjectPropertiesPresenter.AdjustBuildPriorities(Map, building);
-                else ObjectPropertiesPresenter.CompactBuildPriorities(Map);
+                ObjectEdit.ApplyBuildingRules(Plugin, building);
                 prioritiesAfter = BasePriorities();
             }
             object after = SnapshotOf(techno);
@@ -461,16 +414,7 @@ namespace MobiusEditor.Shell
                 return false;
             }
             // As with placement: capture hand-placed smudge the new bib covers, for undo.
-            Dictionary<Point, Smudge> eatenSmudge = new Dictionary<Point, Smudge>();
-            Dictionary<Point, Smudge> bib = building.GetBib(newLocation, map.SmudgeTypes);
-            if (bib != null)
-            {
-                foreach (Point p in bib.Keys)
-                {
-                    Smudge old = map.Smudge[p];
-                    if (old != null && !old.IsAutoBib) eatenSmudge[p] = old;
-                }
-            }
+            Dictionary<Point, Smudge> eatenSmudge = ObjectEdit.LooseSmudgeUnderBib(map, building, newLocation);
             if (!map.Buildings.Add(newLocation, building))
             {
                 map.Buildings.Add(oldLocation, building);
@@ -638,28 +582,8 @@ namespace MobiusEditor.Shell
             RequireOpen();
             if (type == null) return null;
             Map map = Map;
-            Building building = new Building
-            {
-                Type = type,
-                House = PlacementHouse,
-                Strength = 256,
-                Direction = map.BuildingDirectionTypes.First(d => d.Facing == FacingType.North),
-            };
-            if (!map.Buildings.CanAdd(location, building)) return null;
-            Dictionary<Point, Smudge> eatenSmudge = null;
-            Dictionary<Point, Smudge> bib = building.GetBib(location, map.SmudgeTypes);
-            if (bib != null)
-            {
-                eatenSmudge = new Dictionary<Point, Smudge>();
-                foreach (Point p in bib.Keys)
-                {
-                    Smudge old = map.Smudge[p];
-                    if (old != null && !old.IsAutoBib) eatenSmudge[p] = old;
-                }
-            }
-            Overlay eatenOverlay = type.IsWall ? map.Overlay[location] : null;
-            if (!map.Buildings.Add(location, building)) return null;
-            if (eatenOverlay != null) map.Overlay[location] = null;
+            Building building = ObjectEdit.PlaceBuilding(map, type, PlacementHouse, location, out Dictionary<Point, Smudge> eatenSmudge, out Overlay eatenOverlay);
+            if (building == null) return null;
             IGamePlugin plugin = Plugin;
             plugin.Dirty = true;
             MarkBuildingDirty(building, location);
@@ -667,13 +591,10 @@ namespace MobiusEditor.Shell
             {
                 map.Buildings.Remove(building);
                 if (eatenOverlay != null) map.Overlay[location] = eatenOverlay;
-                if (eatenSmudge != null)
+                foreach (KeyValuePair<Point, Smudge> kv in eatenSmudge)
                 {
-                    foreach (KeyValuePair<Point, Smudge> kv in eatenSmudge)
-                    {
-                        Smudge current = map.Smudge[kv.Key];
-                        if (current == null || !current.IsAutoBib) map.Smudge[kv.Key] = kv.Value;
-                    }
+                    Smudge current = map.Smudge[kv.Key];
+                    if (current == null || !current.IsAutoBib) map.Smudge[kv.Key] = kv.Value;
                 }
                 plugin.Dirty = true;
                 MarkBuildingDirty(building, location);
@@ -700,14 +621,9 @@ namespace MobiusEditor.Shell
             if (!(Map.Buildings[location] is Building building)) return;
             Map map = Map;
             Point actual = map.Buildings[building].Value;
-            map.Buildings.Remove(building);
-            Dictionary<Building, int> prioritiesBefore = null, prioritiesAfter = null;
-            if (building.BasePriority >= 0)
-            {
-                prioritiesBefore = BasePriorities();
-                ObjectPropertiesPresenter.CompactBuildPriorities(map);
-                prioritiesAfter = BasePriorities();
-            }
+            Dictionary<Building, int> prioritiesBefore = BasePriorities();
+            ObjectEdit.RemoveBuilding(map, building);
+            Dictionary<Building, int> prioritiesAfter = BasePriorities();
             IGamePlugin plugin = Plugin;
             plugin.Dirty = true;
             MarkBuildingDirty(building, actual);
@@ -715,10 +631,7 @@ namespace MobiusEditor.Shell
             {
                 if (add) map.Buildings.Add(actual, building);
                 else map.Buildings.Remove(building);
-                if (priorities != null)
-                {
-                    foreach (KeyValuePair<Building, int> kv in priorities) kv.Key.BasePriority = kv.Value;
-                }
+                foreach (KeyValuePair<Building, int> kv in priorities) kv.Key.BasePriority = kv.Value;
                 plugin.Dirty = true;
                 MarkBuildingDirty(building, actual);
             }
@@ -748,8 +661,8 @@ namespace MobiusEditor.Shell
         {
             RequireOpen();
             if (type == null) return null;
-            Terrain terrain = new Terrain { Type = type };
-            if (!Map.Technos.Add(location, terrain)) return null;
+            Terrain terrain = ObjectEdit.PlaceTerrain(Map, type, location);
+            if (terrain == null) return null;
             TrackOccupier(terrain, location, added: true);
             return terrain;
         }

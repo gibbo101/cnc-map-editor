@@ -4,9 +4,7 @@
 // unit-eligible triggers (aircraft never get a trigger, the game loses track of them);
 // buildings gate house/strength/direction/trigger behind IsPrebuilt, show direction only
 // when the type has a turret, and carry the per-game extras (base priority + prebuilt,
-// plus sellable/rebuild in Red Alert). NormalizeBuilding applies the fork's invariants
-// after an edit: a building outside the rebuild base can never be non-prebuilt, and a
-// non-prebuilt one belongs to the base house at full strength with nothing attached.
+// plus sellable/rebuild in Red Alert). ObjectEdit holds the rules an edit ends with.
 using System.Collections.Generic;
 using System.Linq;
 using MobiusEditor.Interface;
@@ -61,7 +59,7 @@ namespace MobiusEditor.Shell
                     p.Missions = map.MissionTypes.ToList();
                     p.Mission = unit.Mission;
                     p.TriggerEnabled = !unit.Type.IsAircraft;
-                    p.Triggers = Model.Trigger.None.Yield().Concat(map.FilterUnitTriggers().Select(t => t.Name)).ToList();
+                    p.Triggers = Model.Trigger.None.Yield().Concat(ObjectEdit.EligibleTriggers(map, unit).Select(t => t.Name)).ToList();
                     break;
                 case Infantry infantry:
                     p.Title = infantry.Type.Name + " (Infantry)";
@@ -71,7 +69,7 @@ namespace MobiusEditor.Shell
                     p.Missions = map.MissionTypes.ToList();
                     p.Mission = infantry.Mission;
                     p.TriggerEnabled = true;
-                    p.Triggers = Model.Trigger.None.Yield().Concat(map.FilterUnitTriggers().Select(t => t.Name)).ToList();
+                    p.Triggers = Model.Trigger.None.Yield().Concat(ObjectEdit.EligibleTriggers(map, infantry).Select(t => t.Name)).ToList();
                     break;
                 case Building building:
                     p.Title = building.Type.Name + " (Building)";
@@ -85,7 +83,7 @@ namespace MobiusEditor.Shell
                     p.DirectionEnabled = building.IsPrebuilt;
                     p.Directions = map.BuildingDirectionTypes.Select(d => d.Name).ToList();
                     p.TriggerEnabled = building.IsPrebuilt;
-                    p.Triggers = Model.Trigger.None.Yield().Concat(map.FilterStructureTriggers().Select(t => t.Name)).ToList();
+                    p.Triggers = Model.Trigger.None.Yield().Concat(ObjectEdit.EligibleTriggers(map, building).Select(t => t.Name)).ToList();
                     p.BuildingExtrasVisible = plugin.GameInfo.GameType != GameType.SoleSurvivor;
                     p.SellableRebuildVisible = plugin.GameInfo.GameType == GameType.RedAlert;
                     p.BasePriority = building.BasePriority;
@@ -115,68 +113,6 @@ namespace MobiusEditor.Shell
             p.DirectionEnabled = true;
             p.Direction = direction?.Name;
             p.Trigger = trigger;
-        }
-
-        /// <summary>
-        /// Keeps the AI rebuild base's priorities consecutive: renumbers every base building
-        /// 0..n-1 with the edited one at its requested (clamped) slot — the fork's
-        /// AdjustBuildPriorities. No-op when the edited building is outside the base.
-        /// </summary>
-        public static void AdjustBuildPriorities(Map map, Building edited)
-        {
-            if (edited.BasePriority < 0)
-            {
-                return;
-            }
-            List<Building> baseBuildings = map.Buildings.OfType<Building>()
-                .OrderBy(b => { map.Metrics.GetCell(b.Location, out int cell); return cell; })
-                .Select(b => b.Occupier)
-                .Where(b => b.BasePriority >= 0)
-                .ToList();
-            int newPriority = System.Math.Max(0, System.Math.Min(baseBuildings.Count - 1, edited.BasePriority));
-            List<Building> sorted = baseBuildings.OrderBy(b => b.BasePriority).ToList();
-            sorted.Remove(edited);
-            sorted.Insert(newPriority, edited);
-            for (int i = 0; i < sorted.Count; ++i)
-            {
-                sorted[i].BasePriority = i;
-            }
-        }
-
-        /// <summary>Closes the gap when a building leaves the rebuild base.</summary>
-        public static void CompactBuildPriorities(Map map)
-        {
-            Building[] baseBuildings = map.Buildings.OfType<Building>()
-                .Select(b => b.Occupier)
-                .Where(b => b.BasePriority >= 0)
-                .OrderBy(b => b.BasePriority)
-                .ToArray();
-            for (int i = 0; i < baseBuildings.Length; ++i)
-            {
-                baseBuildings[i].BasePriority = i;
-            }
-        }
-
-        /// <summary>The fork's building invariants, applied after every edit.</summary>
-        public static void NormalizeBuilding(IGamePlugin plugin, Building building)
-        {
-            if (building.BasePriority < 0 && !building.IsPrebuilt)
-            {
-                building.IsPrebuilt = true;
-            }
-            if (!building.IsPrebuilt)
-            {
-                HouseType baseHouse = plugin.Map.GetBaseHouse(plugin.GameInfo);
-                if (baseHouse != null && baseHouse.ID >= 0)
-                {
-                    building.House = baseHouse;
-                }
-                building.Strength = 256;
-                building.Direction = plugin.Map.BuildingDirectionTypes.First(d => d.Facing == FacingType.North);
-                building.Trigger = Model.Trigger.None;
-                building.Sellable = false;
-                building.Rebuild = false;
-            }
         }
     }
 }

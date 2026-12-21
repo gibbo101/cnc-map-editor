@@ -20,6 +20,13 @@ namespace MobiusCli
             return inv.Positional[0];
         }
 
+        /// <summary>Saves the map, or throws with the reason when it breaks the game's rules for a map; then nothing is written.</summary>
+        private static void WriteMap(IGamePlugin plugin, string outPath)
+        {
+            if (plugin.Save(outPath, FileType.INI) > 0) return;
+            throw new ArgumentException("the map can't be saved: " + plugin.Validate(FileType.INI, false, false)?.Trim());
+        }
+
         public static int Info(Invocation inv, EditorSession session, TextWriter o)
         {
             string mapPath = MapArg(inv);
@@ -78,8 +85,8 @@ namespace MobiusCli
         }
 
         /// <summary>
-        /// Applies the command line's place/erase options in order and saves to --out (never the
-        /// input). A template with no art in the map's theater is an error, not a silent no-op.
+        /// Applies the command line's operations in order and saves to --out (never the input).
+        /// An operation that can't be applied is an error, and nothing is written.
         /// </summary>
         public static int Edit(Invocation inv, EditorSession session, TextWriter o)
         {
@@ -90,45 +97,14 @@ namespace MobiusCli
                 throw new ArgumentException("--out must differ from the input map; edit never overwrites its input.");
             }
             IGamePlugin plugin = session.Load(mapPath, out _);
-            Map map = plugin.Map;
-            MobiusEditor.Utility.DeterministicRandom random = new MobiusEditor.Utility.DeterministicRandom(0x5EED);
-            System.Collections.Generic.Dictionary<int, Template> tUndo = new System.Collections.Generic.Dictionary<int, Template>(), tRedo = new System.Collections.Generic.Dictionary<int, Template>();
-            System.Collections.Generic.Dictionary<int, Overlay> oUndo = new System.Collections.Generic.Dictionary<int, Overlay>(), oRedo = new System.Collections.Generic.Dictionary<int, Overlay>();
+            MapEditor editor = new MapEditor(plugin, o);
             int ops = 0;
-            foreach (System.Collections.Generic.KeyValuePair<string, string> op in inv.Sequence)
+            foreach (KeyValuePair<string, string> op in inv.Sequence)
             {
-                switch (op.Key)
-                {
-                    case "place":
-                        (string tileName, Point tileAt) = ParseNameAt(op.Value);
-                        TemplateType template = map.TemplateTypes.FirstOrDefault(t => string.Equals(t.Name, tileName, StringComparison.OrdinalIgnoreCase))
-                            ?? throw new ArgumentException($"unknown template '{tileName}'");
-                        if (!template.ExistsInTheater) throw new ArgumentException($"template '{tileName}' has no art in theater {map.Theater.Name}");
-                        TemplateEdit.Place(map.TemplateTypes, map.Templates, template, tileAt, null, random, tUndo, tRedo);
-                        ops++;
-                        break;
-                    case "erase":
-                        TemplateEdit.Erase(map.Templates, null, null, ParsePoint(op.Value), tUndo, tRedo);
-                        ops++;
-                        break;
-                    case "place-overlay":
-                        (string overlayName, Point overlayAt) = ParseNameAt(op.Value);
-                        OverlayType overlayType = map.OverlayTypes.FirstOrDefault(t => string.Equals(t.Name, overlayName, StringComparison.OrdinalIgnoreCase))
-                            ?? throw new ArgumentException($"unknown overlay '{overlayName}'");
-                        OverlayEdit.Place(map, overlayType, overlayAt, oUndo, oRedo);
-                        ops++;
-                        break;
-                    case "erase-overlay":
-                        Point at = ParsePoint(op.Value);
-                        if (map.Metrics.GetCell(at, out int cell) && map.Overlay[cell] != null)
-                        {
-                            OverlayEdit.Erase(map, map.Overlay[cell].Type, at, oUndo, oRedo);
-                        }
-                        ops++;
-                        break;
-                }
+                if (editor.Apply(op.Key, op.Value)) ops++;
+                else if (!ProfileOptions.Contains(op.Key)) throw new ArgumentException("unknown option --" + op.Key);
             }
-            plugin.Save(outPath, FileType.INI);
+            WriteMap(plugin, outPath);
             o.WriteLine($"{ops} operation(s) applied; wrote {outPath}");
             return 0;
         }
@@ -153,7 +129,7 @@ namespace MobiusCli
             map.Metrics.GetCell(new Point(map.Bounds.Right - 2, map.Bounds.Bottom - 2), out int second);
             starts[0].Cell = first;
             starts[1].Cell = second;
-            plugin.Save(outPath, FileType.INI);
+            WriteMap(plugin, outPath);
             o.WriteLine($"new {plugin.GameInfo.GameType} map, theater {map.Theater.Name}, bounds {map.Bounds.Width}x{map.Bounds.Height}; wrote {outPath}");
             return 0;
         }
@@ -185,27 +161,13 @@ namespace MobiusCli
                 throw new ArgumentException("expansion refused:\n  " + string.Join("\n  ", errors));
             }
             foreach (string w in warnings) o.WriteLine("warning: " + w);
-            plugin.Save(outPath, FileType.INI);
+            WriteMap(plugin, outPath);
             o.WriteLine($"expanded {spec.Patterns.Count} pattern(s): map now has {plugin.Map.Triggers.Count} trigger(s), {plugin.Map.TeamTypes.Count} teamtype(s); wrote {outPath}");
             return 0;
         }
 
-        private static (string name, Point at) ParseNameAt(string value)
-        {
-            int split = value.LastIndexOf('@');
-            if (split <= 0) throw new ArgumentException($"expected <name>@<x>,<y>, got '{value}'");
-            return (value.Substring(0, split), ParsePoint(value.Substring(split + 1)));
-        }
-
-        private static Point ParsePoint(string value)
-        {
-            string[] parts = value.Split(',');
-            if (parts.Length != 2 || !int.TryParse(parts[0], out int x) || !int.TryParse(parts[1], out int y))
-            {
-                throw new ArgumentException($"expected <x>,<y>, got '{value}'");
-            }
-            return new Point(x, y);
-        }
+        /// <summary>The options of `edit` that say what to open and where to write, not what to change.</summary>
+        private static readonly HashSet<string> ProfileOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "out", "game", "game-type", "mod" };
 
         /// <summary>Distinct mods that supplied the types the map places, and the mod declaring its grid when it's past 128; empty = vanilla-safe.</summary>
         private static List<string> RequiredMods(Map map, EditorSession session) =>
@@ -274,7 +236,7 @@ namespace MobiusCli
             string outPath = inv.Positional[1];
             if (Path.GetFullPath(outPath) == Path.GetFullPath(mapPath)) throw new ArgumentException("refusing to overwrite the input map; save to a new path");
             IGamePlugin plugin = session.Load(mapPath, out _);
-            plugin.Save(outPath, FileType.INI);
+            WriteMap(plugin, outPath);
             o.WriteLine("saved " + outPath);
             return 0;
         }
