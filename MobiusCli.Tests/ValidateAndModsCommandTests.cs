@@ -44,6 +44,18 @@ namespace MobiusCli.Tests
         }
 
         [Fact]
+        public void KnownObjectsThatOverlapAreNotesNotProblems()
+        {
+            string[] lines = File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scm111ea.ini"));
+            string path = TestPaths.Output("cli-validate-overlap.ini");
+            File.WriteAllLines(path, System.Linq.Enumerable.Concat(lines, new[] { "", "[STRUCTURES]", "0=Spain,POWR,256,8000,0,None,1,1", "1=Spain,POWR,256,8001,0,None,1,1" }));
+            (int code, string stdout, string stderr) = Run("validate", path, "--game", TestPaths.GameDir);
+            Assert.True(code == 0, stderr + stdout);
+            Assert.Contains("note: Structure 'powr'", stdout);
+            Assert.DoesNotContain("unknown: ", stdout);
+        }
+
+        [Fact]
         public void ModsListsAModsRootInLoadOrder()
         {
             string root = TestPaths.Output("cli-fake-mods");

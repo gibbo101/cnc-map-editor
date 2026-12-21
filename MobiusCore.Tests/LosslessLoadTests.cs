@@ -220,6 +220,86 @@ namespace MobiusCore.Tests
                 SectionLines(File.ReadAllLines(outPath), "Base"));
         }
 
+        private static string[] SavedSection(string fixture, string section, out string[] errors)
+        {
+            IGamePlugin plugin = EditorHost.Shared.Load(fixture, out errors);
+            string outPath = TestPaths.Output("saved-" + Path.GetFileName(fixture));
+            plugin.Save(outPath, FileType.INI);
+            return SectionLines(File.ReadAllLines(outPath), section);
+        }
+
+        [Fact]
+        public void MovieNamesTheGameDoesNotShipSurviveASave()
+        {
+            string[] basic = SavedSection(FixtureWithSection("Basic", "Name=Movies", "NewINIFormat=3", "Intro=GDI1", "Brief=LANDING", "Win=CONSYARD",
+                "Win2=ZZWIN2", "Win3=ZZWIN3", "Win4=ZZWIN4", "Lose=GAMEOVER", "Action=AAGUN", "Player=Greece"), "Basic", out _);
+            foreach (string line in new[] { "Intro=GDI1", "Brief=LANDING", "Win=CONSYARD", "Win2=ZZWIN2", "Win3=ZZWIN3", "Win4=ZZWIN4", "Lose=GAMEOVER", "Action=AAGUN" })
+                Assert.Contains(line, basic);
+        }
+
+        [Fact]
+        public void AnAttackTargetTheGameDoesNotKnowSurvivesASave()
+        {
+            string[] teams = SavedSection(FixtureWithSection("TeamTypes", "zz=1,0,7,0,0,-1,-1,1,E1:2,2,0:12,0:3"), "TeamTypes", out string[] errors);
+            Assert.EndsWith(",2,0:12,0:3", Assert.Single(teams, l => l.StartsWith("zz=")));
+            Assert.Contains(errors, e => e.Contains("'zz'") && e.Contains("12"));
+        }
+
+        [Theory]
+        [InlineData("STRUCTURES", "0=Spain,POWR,256,8000,0,None,1,0", "1=Spain,PROC,200,8129,0,None,0,1", "=Spain,PROC,200,8129,0,None,0,1")]
+        [InlineData("UNITS", "0=Spain,1TNK,256,8000,0,Guard,None", "1=Spain,2TNK,200,8000,64,Hunt,None", "=Spain,2TNK,200,8000,64,Hunt,None")]
+        [InlineData("INFANTRY", "0=Spain,E1,256,8000,2,Guard,0,None", "1=Spain,E2,200,8000,2,Hunt,64,None", "=Spain,E2,200,8000,2,Hunt,64,None")]
+        public void AnObjectOverlappingAnotherSurvivesASave(string section, string placed, string overlapping, string kept)
+        {
+            string[] saved = SavedSection(FixtureWithSection(section, placed, overlapping), section, out string[] errors);
+            Assert.Equal(2, saved.Length);
+            Assert.EndsWith(kept, saved[1]);
+            Assert.Contains(errors, e => e.Contains("overlaps") && e.Contains("kept"));
+        }
+
+        [Fact]
+        public void ATreeOverlappingAUnitSurvivesASave()
+        {
+            string fixture = FixtureWithSection("TERRAIN", "8000=TC01,None");
+            File.AppendAllLines(fixture, new[] { "", "[UNITS]", "0=Spain,1TNK,256,8128,0,Guard,None" });
+            Assert.Contains(SavedSection(fixture, "TERRAIN", out string[] errors), l => l.StartsWith("8000=TC01"));
+            Assert.Contains(errors, e => e.Contains("tc01") && e.Contains("kept"));
+        }
+
+        [Fact]
+        public void AWallUnderABuildingSurvivesASave()
+        {
+            const int cell = 8000;
+            string fixture = FixtureWithSection("STRUCTURES", "0=Spain,POWR,256," + cell + ",0,None,1,0");
+            INI ini = new INI();
+            ini.Parse(File.ReadAllText(fixture));
+            CellMetrics metrics = new CellMetrics(128, 128);
+            bool modified = false;
+            byte[] overlay = INITools.DecompressLCWSection(ini["OverlayPack"], metrics, 1, new System.Collections.Generic.List<string>(), ref modified);
+            const byte brickWall = 2;
+            overlay[cell] = brickWall;
+            ini.Sections.Remove("OverlayPack");
+            INITools.CompressLCWSection(ini.Sections.Add("OverlayPack"), overlay);
+            string path = TestPaths.Output("wall-under-building.ini");
+            File.WriteAllText(path, ini.ToString());
+
+            IGamePlugin plugin = EditorHost.Shared.Load(path, out _);
+            string outPath = TestPaths.Output("wall-under-building-saved.ini");
+            plugin.Save(outPath, FileType.INI);
+            INI saved = new INI();
+            saved.Parse(File.ReadAllText(outPath));
+            Assert.Equal(brickWall, INITools.DecompressLCWSection(saved["OverlayPack"], metrics, 1, new System.Collections.Generic.List<string>(), ref modified)[cell]);
+        }
+
+        [Fact]
+        public void ACellTriggerWithoutACellEventSurvivesASave()
+        {
+            // Cells count towards a semi-persistent trigger, so losing them changes when it fires.
+            string fixture = FixtureWithSection("Trigs", "hunt=1,1,0,0,7,-1,0,0,-1,0,6,-1,-1,-255,0,-1,-1,-255");
+            File.AppendAllLines(fixture, new[] { "", "[CellTriggers]", "8000=hunt" });
+            Assert.Contains("8000=hunt", SavedSection(fixture, "CellTriggers", out _));
+        }
+
         [Fact]
         public void UnknownStructureIsReportedNotDropped()
         {

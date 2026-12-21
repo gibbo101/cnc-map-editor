@@ -1890,12 +1890,7 @@ namespace MobiusEditor.Model
             return null;
         }
 
-        public void CheckBuildingBlockingCell(int cell, BuildingType buildingType, List<string> errors, ref bool modified)
-        {
-            CheckBuildingBlockingCell(cell, buildingType, errors, ref modified, null);
-        }
-
-        public void CheckBuildingBlockingCell(int cell, BuildingType buildingType, List<string> errors, ref bool modified, string rebuildIndex)
+        public void CheckBuildingBlockingCell(int cell, BuildingType buildingType, List<string> errors, ref bool modified, string rebuildIndex = null, string outcome = "skipping")
         {
             ICellOccupier techno = FindBlockingObject(cell, buildingType, true, out int blockingCell, out int placementcell, out bool isbib);
             string reportString;
@@ -1931,47 +1926,47 @@ namespace MobiusEditor.Model
                 }
                 if (onBib)
                 {
-                    errors.Add(String.Format("{0} overlaps bib area of structure '{1}' placed on cell {2} at cell {3}; skipping.", reportString, building.Type.Name, placementcell, reportCell));
+                    errors.Add(String.Format("{0} overlaps bib area of structure '{1}' placed on cell {2} at cell {3}; ", reportString, building.Type.Name, placementcell, reportCell) + outcome + ".");
                     modified = true;
                 }
                 else
                 {
-                    errors.Add(String.Format("{0} overlaps structure '{1}' placed on cell {2} at cell {3}; skipping.", reportString, building.Type.Name, placementcell, reportCell));
+                    errors.Add(String.Format("{0} overlaps structure '{1}' placed on cell {2} at cell {3}; ", reportString, building.Type.Name, placementcell, reportCell) + outcome + ".");
                     modified = true;
                 }
             }
             else if (techno is Overlay overlay)
             {
-                errors.Add(String.Format("{0} overlaps overlay '{1}' on cell {2}; skipping.", reportString, overlay.Type.Name, reportCell));
+                errors.Add(String.Format("{0} overlaps overlay '{1}' on cell {2}; ", reportString, overlay.Type.Name, reportCell) + outcome + ".");
                 modified = true;
             }
             else if (techno is Terrain terrain)
             {
-                errors.Add(String.Format("{0} overlaps terrain '{1}' placed on cell {2} at cell {3}; skipping.", reportString, terrain.Type.Name, placementcell, reportCell));
+                errors.Add(String.Format("{0} overlaps terrain '{1}' placed on cell {2} at cell {3}; ", reportString, terrain.Type.Name, placementcell, reportCell) + outcome + ".");
                 modified = true;
             }
             else if (techno is InfantryGroup infantry)
             {
                 Infantry inf = infantry.Infantry.FirstOrDefault(u => u != null);
                 string infInfo = inf == null ? String.Empty : String.Format(" '{0}'", inf.Type.Name);
-                errors.Add(String.Format("{0} overlaps infantry '{1}' on cell {2}; skipping.", reportString, infInfo, reportCell));
+                errors.Add(String.Format("{0} overlaps infantry '{1}' on cell {2}; ", reportString, infInfo, reportCell) + outcome + ".");
                 modified = true;
             }
             else if (techno is Unit unit)
             {
-                errors.Add(String.Format("{0} overlaps unit '{1}' on cell {2}; skipping.", reportString, unit.Type.Name, reportCell));
+                errors.Add(String.Format("{0} overlaps unit '{1}' on cell {2}; ", reportString, unit.Type.Name, reportCell) + outcome + ".");
                 modified = true;
             }
             else
             {
                 if (blockingCell != -1)
                 {
-                    errors.Add(String.Format("{0} overlaps unknown techno on cell {1}; skipping.", reportString, blockingCell));
+                    errors.Add(String.Format("{0} overlaps unknown techno on cell {1}; ", reportString, blockingCell) + outcome + ".");
                     modified = true;
                 }
                 else
                 {
-                    errors.Add(String.Format("{0} crosses outside the map bounds; skipping.", reportString));
+                    errors.Add(String.Format("{0} crosses outside the map bounds; ", reportString) + outcome + ".");
                     modified = true;
                 }
             }

@@ -5,6 +5,7 @@ using System.Linq;
 using MobiusEditor.Headless;
 using MobiusEditor.Interface;
 using MobiusEditor.Model;
+using MobiusEditor.Utility;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -79,6 +80,54 @@ namespace MobiusCore.Tests
             return System.Text.Encoding.Latin1.GetBytes(text);
         }
 
+        // The Mono editor drops overlays that lie under a structure; ours keeps them as the map had them.
+        private static readonly HashSet<string> OverlaysUnderStructures = new HashSet<string>
+        {
+            "UGC_F1BE000000000002_0000000000000002_MAPDATA.MPR",
+            "UGC_F1BE000000000012_0000000000000012_MAPDATA.MPR",
+        };
+
+        private static byte[] Overlay(INI ini)
+        {
+            bool modified = false;
+            return INITools.DecompressLCWSection(ini["OverlayPack"], new CellMetrics(128, 128), 1, new List<string>(), ref modified);
+        }
+
+        private static INI ReadIni(string path)
+        {
+            INI ini = new INI();
+            ini.Parse(File.ReadAllText(path));
+            return ini;
+        }
+
+        private static void AssertSameButForKeptOverlays(string mapPath, string oraclePath, string outPath)
+        {
+            INI input = ReadIni(mapPath), oracle = ReadIni(oraclePath), saved = ReadIni(outPath);
+            byte[] had = Overlay(input), dropped = Overlay(oracle), kept = Overlay(saved);
+            int[] differing = Enumerable.Range(0, kept.Length).Where(i => kept[i] != dropped[i]).ToArray();
+            Assert.NotEmpty(differing);
+            Assert.All(differing, i => { Assert.Equal(0xFF, dropped[i]); Assert.Equal(had[i], kept[i]); });
+            foreach (INI ini in new[] { oracle, saved })
+            {
+                ini.Sections.Remove("OverlayPack");
+                ini.Sections.Remove("Digest");
+            }
+            Assert.Equal(oracle.ToString(), saved.ToString());
+        }
+
+        /// <summary>The Mono editor drops trees that overlap something; ours writes each back once, as the map had it.</summary>
+        private static byte[] WithoutKeptTerrain(byte[] saved, Map map, string mapName)
+        {
+            string text = System.Text.Encoding.Latin1.GetString(saved);
+            foreach (UnknownEntry tree in map.UnknownEntries.Where(u => u.IsKnownContent && u.Section == "TERRAIN"))
+            {
+                string[] parts = text.Split("\r\n" + tree.Key + "=" + tree.Value + "\r\n");
+                Assert.True(parts.Length == 2, $"{mapName}: kept tree {tree} is not in the save exactly once");
+                text = parts[0] + "\r\n" + parts[1];
+            }
+            return System.Text.Encoding.Latin1.GetBytes(text);
+        }
+
         private void RoundTrip(string mapPath, string oraclePath, string mapName)
         {
             Assert.True(File.Exists(oraclePath), "Oracle save missing; run oracle/regen.sh: " + oraclePath);
@@ -89,10 +138,15 @@ namespace MobiusCore.Tests
             string outPath = TestPaths.Output(Path.Combine("saves", mapName));
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             plugin.Save(outPath, FileType.INI);
-            byte[] expected = WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), actual = File.ReadAllBytes(outPath);
+            if (OverlaysUnderStructures.Contains(mapName))
+            {
+                AssertSameButForKeptOverlays(mapPath, oraclePath, outPath);
+                return;
+            }
+            byte[] expected = WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), actual = WithoutKeptTerrain(File.ReadAllBytes(outPath), plugin.Map, mapName);
             if (!expected.SequenceEqual(actual))
             {
-                string[] e = System.Text.Encoding.Latin1.GetString(expected).Split("\r\n"), a = File.ReadAllLines(outPath);
+                string[] e = System.Text.Encoding.Latin1.GetString(expected).Split("\r\n"), a = System.Text.Encoding.Latin1.GetString(actual).Split("\r\n");
                 int line = Enumerable.Range(0, Math.Min(e.Length, a.Length)).FirstOrDefault(i => e[i] != a[i], Math.Min(e.Length, a.Length));
                 string detail = $"{mapName}: {expected.Length} vs {actual.Length} bytes; first differing line {line + 1}: expected '{(line < e.Length ? e[line] : "<eof>")}' got '{(line < a.Length ? a[line] : "<eof>")}'";
                 output.WriteLine(detail);

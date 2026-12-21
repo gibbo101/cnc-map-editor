@@ -16,7 +16,7 @@ skip surfaces as a load warning (`cncmap validate`, `EditorSession.ManifestLoadW
 ```json
 { "format": 1, "game_type": "RA",
   "buildings": [ ... ], "units": [ ... ], "infantry": [ ... ], "templates": [ ... ],
-  "overlays": [ ... ], "terrain": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ],
+  "overlays": [ ... ], "terrain": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ], "quarries": [ ... ],
   "map": { "grid": 256, "ini_format": 4 } }
 ```
 
@@ -71,6 +71,17 @@ the house in its stock colour. With `file_prefix` the colours apply only to maps
 name starts with it, ignoring case, as a DLL that repaints by mission does. A new map counts as
 unnamed until it is saved. With `"solo_only": true` they apply only to single-player maps
 (`SoloMission`), and follow that flag as it changes. The first mod to name a house wins.
+
+## `quarries`
+
+```json
+"quarries": [ { "id": 12, "name": "Civilians" } ]
+```
+
+Red Alert targets the mod's DLL adds to the "Attack a Type" team order and the "Preferred
+target" trigger action. `id` is the number maps write, from 12 to 255 (0 to 11 are the game's
+own), and `name` is the label the editor shows. The first mod to use an id wins. A map using an
+id nobody declares keeps it, but the editor shows only the number.
 
 ## Merge semantics
 

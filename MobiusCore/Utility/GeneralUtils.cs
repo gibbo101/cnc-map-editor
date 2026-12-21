@@ -359,23 +359,6 @@ namespace MobiusEditor.Utility
             return value;
         }
 
-        public static string FilterToExisting(string value, string defaultVal, bool trimSource, IEnumerable<string> existing)
-        {
-            if (string.IsNullOrEmpty(value))
-                return defaultVal;
-            string valTrimmed = value;
-            if (trimSource)
-                valTrimmed = valTrimmed.Trim();
-            foreach (string val in existing)
-            {
-                if ((val ?? string.Empty).Trim().Equals(value, StringComparison.InvariantCultureIgnoreCase))
-                {
-                    return value;
-                }
-            }
-            return defaultVal;
-        }
-
         public static StringBuilder TrimEnd(this StringBuilder sb, params char[] toTrim)
         {
             if (sb == null || sb.Length == 0) return sb;

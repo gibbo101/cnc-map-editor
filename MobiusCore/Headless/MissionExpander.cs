@@ -195,7 +195,7 @@ namespace MobiusEditor.Headless
         {
             HouseType house = ResolveHouse(plugin, p.House, prefix, errs);
             HouseType by = ResolveHouse(plugin, p.By, prefix, errs, "by");
-            (int Value, string Label) target = ResolveTarget(p, prefix, errs);
+            (int Value, string Label) target = ResolveTarget(plugin, p, prefix, errs);
             TeamType team = AddTeam(teams, p, prefix, errs);
             Trigger t = AddTrigger(triggers, p, prefix, errs);
             List<TeamTypeClass> classes = ParseUnits(plugin, p, prefix, errs);
@@ -212,7 +212,7 @@ namespace MobiusEditor.Headless
             {
                 team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Move, Argument = waypoint });
             }
-            team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Attack, Argument = target.Value });
+            team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.AttackFor(plugin.Map), Argument = target.Value });
             t.House = by.Name;
             t.Event1.EventType = EventTypes.TEVENT_PLAYER_ENTERED;
             t.Event1.Data = by.ID;
@@ -246,15 +246,15 @@ namespace MobiusEditor.Headless
             t.Action1.Data = loser.ID;
         }
 
-        private static (int Value, string Label) ResolveTarget(MissionPattern p, string prefix, List<string> errs)
+        private static (int Value, string Label) ResolveTarget(IGamePlugin plugin, MissionPattern p, string prefix, List<string> errs)
         {
             string targetLabel = p.Target ?? "Anything";
-            (int Value, string Label) target = TeamMissionTypes.Attack.DropdownOptions
+            (int Value, string Label) target = TeamMissionTypes.AttackFor(plugin.Map).DropdownOptions
                 .FirstOrDefault(op => op.Label.Equals(targetLabel, StringComparison.OrdinalIgnoreCase));
             if (target.Label == null)
             {
                 errs.Add(prefix + "unknown attack target \"" + targetLabel + "\"; options: "
-                    + string.Join(", ", TeamMissionTypes.Attack.DropdownOptions.Select(op => op.Label)) + ".");
+                    + string.Join(", ", TeamMissionTypes.AttackFor(plugin.Map).DropdownOptions.Select(op => op.Label)) + ".");
             }
             return target;
         }
@@ -297,7 +297,7 @@ namespace MobiusEditor.Headless
             {
                 errs.Add(prefix + "reinforce needs \"after\" (TIME units, tenths of a minute).");
             }
-            (int Value, string Label) target = p.Target == null ? (0, null) : ResolveTarget(p, prefix, errs);
+            (int Value, string Label) target = p.Target == null ? (0, null) : ResolveTarget(plugin, p, prefix, errs);
             TeamType team = AddTeam(teams, p, prefix, errs);
             Trigger t = AddTrigger(triggers, p, prefix, errs);
             List<TeamTypeClass> classes = ParseUnits(plugin, p, prefix, errs);
@@ -316,7 +316,7 @@ namespace MobiusEditor.Headless
             }
             if (target.Label != null)
             {
-                team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Attack, Argument = target.Value });
+                team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.AttackFor(plugin.Map), Argument = target.Value });
             }
             t.House = house.Name;
             t.PersistentType = p.Repeat ? TriggerPersistentType.Persistent : TriggerPersistentType.Volatile;
@@ -333,7 +333,7 @@ namespace MobiusEditor.Headless
             {
                 errs.Add(prefix + "attack-wave needs \"every\" (TIME units, tenths of a minute).");
             }
-            (int Value, string Label) target = ResolveTarget(p, prefix, errs);
+            (int Value, string Label) target = ResolveTarget(plugin, p, prefix, errs);
             TeamType team = AddTeam(teams, p, prefix, errs);
             Trigger t = AddTrigger(triggers, p, prefix, errs);
             List<TeamTypeClass> classes = ParseUnits(plugin, p, prefix, errs);
@@ -345,7 +345,7 @@ namespace MobiusEditor.Headless
             team.RecruitPriority = 7;
             team.Origin = p.At ?? -1;
             team.Classes.AddRange(classes);
-            team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.Attack, Argument = target.Value });
+            team.Missions.Add(new TeamTypeMission { Mission = TeamMissionTypes.AttackFor(plugin.Map), Argument = target.Value });
             t.House = house.Name;
             t.PersistentType = TriggerPersistentType.Persistent;
             t.Event1.EventType = EventTypes.TEVENT_TIME;

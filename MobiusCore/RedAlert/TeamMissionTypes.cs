@@ -53,6 +53,21 @@ namespace MobiusEditor.RedAlert
         {
             return Types;
         }
+
+        /// <summary>The orders with extra targets added to "Attack a Type"; the first to use a number wins.</summary>
+        public static IEnumerable<TeamMission> GetTypes(IEnumerable<(int Value, string Label)> extraTargets)
+        {
+            (int, string)[] targets = Attack.DropdownOptions.Concat(extraTargets).GroupBy(t => t.Value).Select(g => g.First()).ToArray();
+            if (targets.Length == Attack.DropdownOptions.Length) return Types;
+            TeamMission extended = new TeamMission(Attack.ID, Attack.Mission, Attack.ArgType, Attack.Tooltip, targets);
+            return Types.Select(t => t == Attack ? extended : t).ToArray();
+        }
+
+        /// <summary>The map's own "Attack a Type" order, with any targets its mods add.</summary>
+        public static TeamMission AttackFor(Map map)
+        {
+            return map.TeamMissionTypes.FirstOrDefault(t => t.ID == Attack.ID) ?? Attack;
+        }
     }
 
     public enum TeamTypeOptions

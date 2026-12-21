@@ -64,7 +64,7 @@ namespace MobiusCli
             // Needing a mod is not a problem while the mod is active; without it the map's
             // content would already fail as unknown entries below.
             if (requiredMods.Count > 0) o.WriteLine("note: requires mods: " + string.Join(", ", requiredMods));
-            foreach (UnknownEntry u in plugin.Map.UnknownEntries) { o.WriteLine("unknown: " + u); problems++; }
+            foreach (UnknownEntry u in plugin.Map.UnknownEntries.Where(u => !u.IsKnownContent)) { o.WriteLine("unknown: " + u); problems++; }
             if (plugin.Map.Metrics.Width > MobiusEditor.RedAlert.Constants.MaxSize.Width && session.BigGridMod == null)
             {
                 o.WriteLine($"problem: the map is on the {plugin.Map.Metrics.Width} grid (NewINIFormat=4), and no loaded mod declares it; the stock game can't load it.");

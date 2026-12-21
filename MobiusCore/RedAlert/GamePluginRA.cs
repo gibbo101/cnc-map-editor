@@ -715,7 +715,7 @@ namespace MobiusEditor.RedAlert
                 ActionTypes.GetTypes(), cellActionTypes, unitActionTypes, structureActionTypes, terrainActionTypes,
                 MissionTypes.GetTypes(), MissionTypes.GetUnassignableTypes(), MissionTypes.MISSION_GUARD, MissionTypes.MISSION_STOP, MissionTypes.MISSION_HARVEST,
                 MissionTypes.MISSION_UNLOAD, DirectionTypes.GetMainTypes(), DirectionTypes.GetAllTypes(), infantryTypes,
-                mapUnitTypes, buildingTypes, TeamMissionTypes.GetTypes(),
+                mapUnitTypes, buildingTypes, TeamMissionTypes.GetTypes(manifests.SelectMany(m => m.Quarries).Select(q => (q.Id, q.Name))),
                 technoTypes, waypoints, movieTypes, movieEmpty, themeEmpty.Yield().Concat(themeTypes), themeEmpty,
                 Constants.DefaultDropZoneRadius, Constants.DefaultGapRadius, Constants.DefaultJamRadius, Constants.DefaultGoldValue, Constants.DefaultGemValue);
             if (manifests.Any(m => m.DeclaresBigGrid))
@@ -935,29 +935,22 @@ namespace MobiusEditor.RedAlert
             }
             if (basicSection != null)
             {
-                List<string> movies = new List<string>(movieTypesRa);
-                for (int i = 0; i < movies.Count; ++i)
-                {
-                    string vidName = GeneralUtils.AddRemarks(movies[i], movieEmpty, true, movieTypesRemarksOld, remarkOld);
-                    movies[i] = GeneralUtils.AddRemarks(vidName, movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                }
-                movies.Insert(0, movieEmpty);
                 basic.Intro = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Intro, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Intro = GeneralUtils.FilterToExisting(basic.Intro, movieEmpty, true, movies);
+                basic.Intro = MovieOrNone(basic.Intro);
                 basic.Brief = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Brief, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Brief = GeneralUtils.FilterToExisting(basic.Brief, movieEmpty, true, movies);
+                basic.Brief = MovieOrNone(basic.Brief);
                 basic.Action = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Action, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Action = GeneralUtils.FilterToExisting(basic.Action, movieEmpty, true, movies);
+                basic.Action = MovieOrNone(basic.Action);
                 basic.Win = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Win, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Win = GeneralUtils.FilterToExisting(basic.Win, movieEmpty, true, movies);
+                basic.Win = MovieOrNone(basic.Win);
                 basic.Win2 = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Win2, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Win2 = GeneralUtils.FilterToExisting(basic.Win2, movieEmpty, true, movies);
+                basic.Win2 = MovieOrNone(basic.Win2);
                 basic.Win3 = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Win3, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Win3 = GeneralUtils.FilterToExisting(basic.Win3, movieEmpty, true, movies);
+                basic.Win3 = MovieOrNone(basic.Win3);
                 basic.Win4 = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Win4, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Win4 = GeneralUtils.FilterToExisting(basic.Win4, movieEmpty, true, movies);
+                basic.Win4 = MovieOrNone(basic.Win4);
                 basic.Lose = GeneralUtils.AddRemarks(GeneralUtils.AddRemarks(basic.Lose, movieEmpty, true, movieTypesRemarksOld, remarkOld), movieEmpty, true, movieTypesRemarksNew, remarkNew);
-                basic.Lose = GeneralUtils.FilterToExisting(basic.Lose, movieEmpty, true, movies);
+                basic.Lose = MovieOrNone(basic.Lose);
             }
             string plName = Map.BasicSection.Player;
             HouseType player = Map.HouseTypes.Where(t => t.Equals(plName)).FirstOrDefault() ?? Map.HouseTypes.First();
@@ -1166,6 +1159,12 @@ namespace MobiusEditor.RedAlert
                             }
                             argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value {3} for a Waypoint argument; {4} to {5}.",
                                 kvp.Key, i, mission.Mission, argStr + (valreset ? "" : " (0x" + arg.ToString("X8") + ")"), valreset ? "reverting" : "fixing", argCorrect);
+                        }
+                        else if (mission.ArgType == TeamMissionArgType.OptionsList && arg > missionOptsMax && arg <= Byte.MaxValue)
+                        {
+                            // Too small to be the high-bit corruption handled below, so a mod's own option.
+                            errors.Add(String.Format("Team Type '{0}', orders index {1} ('{2}'), has an unknown option {3}; kept as-is.",
+                                kvp.Key, i, mission.Mission, arg));
                         }
                         else if (mission.ArgType == TeamMissionArgType.OptionsList && (arg < 0 || arg > missionOptsMax))
                         {
@@ -1911,29 +1910,29 @@ namespace MobiusEditor.RedAlert
                     ICellOccupier techno = Map.Technos[cell];
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps structure '{1}' in cell {2}; skipping.", unitType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps overlay '{1}' in cell {2}; skipping.", unitType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps terrain '{1}' in cell {2}; skipping.", unitType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps infantry in cell {1}; skipping.", unitType.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps infantry in cell {1}; kept in the file but not shown on the map.", unitType.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps unit '{1}' in cell {2}; skipping.", unitType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", unitType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Unit '{0}' overlaps unknown techno in cell {1}; skipping.", unitType.Name, cell));
+                        errors.Add(String.Format("Unit '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", unitType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("UNITS", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 if (!caseTrigs.ContainsKey(tokens[6]))
@@ -2079,29 +2078,29 @@ namespace MobiusEditor.RedAlert
                     ICellOccupier techno = Map.Technos[cell];
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps structure '{1}' in cell {2}; skipping.", aircraftType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps overlay '{1}' in cell {2}; skipping.", aircraftType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps terrain '{1}' in cell {2}; skipping.", aircraftType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps infantry in cell {1}; skipping.", aircraftType.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps infantry in cell {1}; kept in the file but not shown on the map.", aircraftType.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps unit '{1}' in cell {2}; skipping.", aircraftType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", aircraftType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Aircraft '{0}' overlaps unknown techno in cell {1}; skipping.", aircraftType.Name, cell));
+                        errors.Add(String.Format("Aircraft '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", aircraftType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("AIRCRAFT", kvp.Key, kvp.Value, "overlaps another object", true));
                 }
             }
         }
@@ -2215,29 +2214,29 @@ namespace MobiusEditor.RedAlert
                     ICellOccupier techno = Map.Technos[cell];
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Ship '{0}' overlaps structure '{1}' in cell {2}; skipping.", vesselType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Ship '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", vesselType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Ship '{0}' overlaps overlay '{1}' in cell {2}; skipping.", vesselType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Ship '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", vesselType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Ship '{0}' overlaps terrain '{1}' in cell {2}; skipping.", vesselType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Ship '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", vesselType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Ship '{0}' overlaps infantry in cell {1}; skipping.", vesselType.Name, cell));
+                        errors.Add(String.Format("Ship '{0}' overlaps infantry in cell {1}; kept in the file but not shown on the map.", vesselType.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Ship '{0}' overlaps unit '{1}' in cell {2}; skipping.", vesselType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Ship '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", vesselType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Ship '{0}' overlaps unknown techno in cell {1}; skipping.", vesselType.Name, cell));
+                        errors.Add(String.Format("Ship '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", vesselType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("SHIPS", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 if (!caseTrigs.ContainsKey(tokens[6]))
@@ -2321,25 +2320,25 @@ namespace MobiusEditor.RedAlert
                 {
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps structure '{1}' in cell {2}; skipping.", infantryType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps structure '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, building.Type.Name, cell));
                     }
                     else if (techno is Overlay overlay)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps overlay '{1}' in cell {2}; skipping.", infantryType.Name, overlay.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps overlay '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, overlay.Type.Name, cell));
                     }
                     else if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps terrain '{1}' in cell {2}; skipping.", infantryType.Name, terrain.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps terrain '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, terrain.Type.Name, cell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps unit '{1}' in cell {2}; skipping.", infantryType.Name, unit.Type.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps unit '{1}' in cell {2}; kept in the file but not shown on the map.", infantryType.Name, unit.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Infantry '{0}' overlaps unknown techno in cell {1}; skipping.", infantryType.Name, cell));
+                        errors.Add(String.Format("Infantry '{0}' overlaps unknown techno in cell {1}; kept in the file but not shown on the map.", infantryType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("INFANTRY", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 int stoppingPos;
@@ -2380,8 +2379,8 @@ namespace MobiusEditor.RedAlert
                 }
                 if (infantryGroup.Infantry[stoppingPos] != null)
                 {
-                    errors.Add(String.Format("Infantry '{0}' overlaps another infantry at position {1} in cell {2}; skipping.", infantryType.Name, stoppingPos, cell));
-                    modified = true;
+                    errors.Add(String.Format("Infantry '{0}' overlaps another infantry at position {1} in cell {2}; kept in the file but not shown on the map.", infantryType.Name, stoppingPos, cell));
+                    Map.UnknownEntries.Add(new UnknownEntry("INFANTRY", kvp.Key, kvp.Value, "overlaps another infantry", true));
                     continue;
                 }
                 if (!caseTrigs.ContainsKey(tokens[7]))
@@ -2554,7 +2553,9 @@ namespace MobiusEditor.RedAlert
                 }
                 if (!Map.Buildings.CanAdd(cell, newBld)) // || !Map.Technos.CanAdd(cell, newBld, newBld.Type.BaseOccupyMask))
                 {
-                    Map.CheckBuildingBlockingCell(cell, buildingType, errors, ref modified);
+                    bool ignored = false;
+                    Map.CheckBuildingBlockingCell(cell, buildingType, errors, ref ignored, outcome: "kept in the file but not shown on the map");
+                    Map.UnknownEntries.Add(new UnknownEntry("STRUCTURES", kvp.Key, kvp.Value, "overlaps another object", true));
                     continue;
                 }
                 Map.Buildings.Add(cell, newBld);
@@ -2693,7 +2694,7 @@ namespace MobiusEditor.RedAlert
                 if (!Map.Buildings.Add(cell, placeholder))
                 {
                     errors.Add(String.Format("Base rebuild entry {0}, structure '{1}' on cell {2}, overlaps another structure; kept in the rebuild list but not shown on the map.", key, tokens[0], cell));
-                    Map.UnknownEntries.Add(new UnknownEntry("Base", priority.ToString(), value, "overlaps another structure"));
+                    Map.UnknownEntries.Add(new UnknownEntry("Base", priority.ToString(), value, "overlaps another structure", true));
                 }
             }
             foreach (KeyValuePair<string, string> kvp in baseSection)
@@ -2762,25 +2763,25 @@ namespace MobiusEditor.RedAlert
                     string reportCell = blockingCell == -1 ? "<unknown>" : blockingCell.ToString();
                     if (techno is Terrain terrain)
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps terrain '{2}' placed on cell {3} at cell {4}; skipping.", terrainType.Name, cell, terrain.Type.Name, placementCell, reportCell));
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps terrain '{2}' placed on cell {3} at cell {4}; kept in the file but not shown on the map.", terrainType.Name, cell, terrain.Type.Name, placementCell, reportCell));
                     }
                     else if (techno is InfantryGroup infantry)
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps infantry at cell {2}; skipping.", terrainType.Name, cell, reportCell));
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps infantry at cell {2}; kept in the file but not shown on the map.", terrainType.Name, cell, reportCell));
                     }
                     else if (techno is Unit unit)
                     {
-                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps unit '{2}' at cell {3}; skipping.", terrainType.Name, cell, unit.Type.Name, reportCell));
+                        errors.Add(String.Format("Terrain '{0}' on cell {1} overlaps unit '{2}' at cell {3}; kept in the file but not shown on the map.", terrainType.Name, cell, unit.Type.Name, reportCell));
                     }
                     else if (blockingCell != -1)
                     {
-                        errors.Add(String.Format("Terrain '{0}' placed on cell {1} overlaps unknown techno at cell {2}; skipping.", terrainType.Name, cell, blockingCell));
+                        errors.Add(String.Format("Terrain '{0}' placed on cell {1} overlaps unknown techno at cell {2}; kept in the file but not shown on the map.", terrainType.Name, cell, blockingCell));
                     }
                     else
                     {
-                        errors.Add(String.Format("Terrain '{0}' placed on cell {1} crosses outside the map bounds; skipping.", terrainType.Name, cell));
+                        errors.Add(String.Format("Terrain '{0}' placed on cell {1} crosses outside the map bounds; kept in the file but not shown on the map.", terrainType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("TERRAIN", kvp.Key, kvp.Value, "overlaps another object", true));
                 }
             }
         }
@@ -2833,13 +2834,13 @@ namespace MobiusEditor.RedAlert
                     string desc = overlayType.IsWall ? "Wall" : "Solid overlay";
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("{0} '{1}' overlaps structure '{2}' at cell {3}; skipping.", desc, overlayType.Name, building.Type.Name, i));
+                        errors.Add(String.Format("{0} '{1}' overlaps structure '{2}' at cell {3}; kept in the file but not shown on the map.", desc, overlayType.Name, building.Type.Name, i));
                     }
                     else
                     {
-                        errors.Add(String.Format("{0} '{1}' overlaps unknown techno in cell {2}; skipping.", desc, overlayType.Name, i));
+                        errors.Add(String.Format("{0} '{1}' overlaps unknown techno in cell {2}; kept in the file but not shown on the map.", desc, overlayType.Name, i));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("OverlayPack", i.ToString(), overlayType.ID.ToString(), "overlaps a structure", true));
                     continue;
                 }
                 Map.Overlay[i] = new Overlay { Type = overlayType, Icon = 0 };
@@ -2893,13 +2894,13 @@ namespace MobiusEditor.RedAlert
                     string desc = overlayType.IsWall ? "Wall" : "Solid overlay";
                     if (techno is Building building)
                     {
-                        errors.Add(String.Format("{0} '{1}' overlaps structure '{2}' at cell {3}; skipping.", desc, overlayType.Name, building.Type.Name, cell));
+                        errors.Add(String.Format("{0} '{1}' overlaps structure '{2}' at cell {3}; kept in the file but not shown on the map.", desc, overlayType.Name, building.Type.Name, cell));
                     }
                     else
                     {
-                        errors.Add(String.Format("{0} '{1}' overlaps unknown techno in cell {2}; skipping.", desc, overlayType.Name, cell));
+                        errors.Add(String.Format("{0} '{1}' overlaps unknown techno in cell {2}; kept in the file but not shown on the map.", desc, overlayType.Name, cell));
                     }
-                    modified = true;
+                    Map.UnknownEntries.Add(new UnknownEntry("OverlayPack", cell.ToString(), overlayType.ID.ToString(), "overlaps a structure", true));
                     continue;
                 }
                 Map.Overlay[cell] = new Overlay { Type = overlayType, Icon = 0 };
@@ -2986,8 +2987,8 @@ namespace MobiusEditor.RedAlert
                 }
                 if (!checkCellTrigs.Contains(kvp.Value))
                 {
-                    errors.Add(String.Format("Cell trigger {0} links to trigger '{1}' which does not contain a placeable event; skipping.", cell, kvp.Value));
-                    modified = true;
+                    errors.Add(String.Format("Cell trigger {0} links to trigger '{1}' which does not contain a placeable event; kept in the file but not shown on the map.", cell, kvp.Value));
+                    Map.UnknownEntries.Add(new UnknownEntry("CellTriggers", kvp.Key, kvp.Value, "trigger without a cell event", true));
                     continue;
                 }
                 Map.CellTriggers[cell] = new CellTrigger(caseTrigs[kvp.Value]);
@@ -3987,6 +3988,7 @@ namespace MobiusEditor.RedAlert
             {
                 cellTriggersSection[cell.ToString()] = cellTrigger.Trigger;
             }
+            AppendUnknownEntries(cellTriggersSection, "CellTriggers");
             int nameToIndex<T>(IList<T> list, string name)
             {
                 int index = list.TakeWhile(x => !x.Equals(name)).Count();
@@ -4394,7 +4396,7 @@ namespace MobiusEditor.RedAlert
             byte? gemToUse = (byte?)Map.OverlayTypes.FirstOrDefault(ovl => ovl.IsGem && ovl.ModSource == null)?.ID;
             // Unknown ids go back where they were, unless a known overlay has since taken the cell.
             Dictionary<int, byte> unknownOverlay = Map.UnknownEntries.Where(u => u.Section == "OverlayPack")
-                .ToDictionary(u => int.Parse(u.Key), u => byte.Parse(u.Value));
+                .GroupBy(u => int.Parse(u.Key)).ToDictionary(g => g.Key, g => byte.Parse(g.Last().Value));
             byte[] overlayPack;
             using (MemoryStream stream = new MemoryStream())
             {
@@ -5741,8 +5743,7 @@ namespace MobiusEditor.RedAlert
                     actionArg = act.Data >= 0 && act.Data < ActionDataTypes.VoxNames.Length ? ActionDataTypes.VoxNames[(int)act.Data] : "??";
                     break;
                 case ActionTypes.TACTION_PREFERRED_TARGET:
-                    int count = TeamMissionTypes.Attack.DropdownOptions.Count(vl => vl.Value == act.Data);
-                    actionArg = count == 0 ? "??" : TeamMissionTypes.Attack.DropdownOptions.First(t => t.Value == act.Data).Label;
+                    actionArg = TeamMissionTypes.AttackFor(Map).DropdownOptions.Where(t => t.Value == act.Data).Select(t => t.Label).FirstOrDefault() ?? "??";
                     break;
                 case ActionTypes.TACTION_BASE_BUILDING:
                     actionArg = act.Data == 0 ? "Off" : act.Data == 1 ? "On" : "??";
@@ -5981,6 +5982,12 @@ namespace MobiusEditor.RedAlert
             }
             percent = Math.Min(Math.Max(percent, 0), 100);
             return ok;
+        }
+
+        /// <summary>The movie a map names, which may be one only a mod has; "x" is the maps' own way to name none.</summary>
+        private static string MovieOrNone(string movie)
+        {
+            return String.IsNullOrEmpty(movie) || "x".Equals(movie, StringComparison.OrdinalIgnoreCase) ? movieEmpty : movie;
         }
 
         private static string FixedPercentText(int percent)

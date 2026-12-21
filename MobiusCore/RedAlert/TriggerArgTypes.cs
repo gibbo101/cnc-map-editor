@@ -156,7 +156,7 @@ namespace MobiusEditor.RedAlert
                         .Concat(ActionDataTypes.VoxDesc.Select((t, i) => ((long)i, t + " (" + ActionDataTypes.VoxNames[i] + ")"))
                             .Where(t => !string.Equals(ActionDataTypes.VoxNames[(int)t.Item1], "none", StringComparison.OrdinalIgnoreCase))).ToList();
                 case TriggerArgType.PreferredTarget:
-                    return TeamMissionTypes.Attack.DropdownOptions.Select(t => ((long)t.Value, t.Label)).ToList();
+                    return TeamMissionTypes.AttackFor(map).DropdownOptions.Select(t => ((long)t.Value, t.Label)).ToList();
                 case TriggerArgType.BooleanSwitch:
                     return new List<(long, string)> { (0L, "Off"), (1L, "On") };
                 case TriggerArgType.TextMessage:
