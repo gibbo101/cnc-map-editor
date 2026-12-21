@@ -153,6 +153,51 @@ namespace MobiusCore.Tests
             Assert.Contains("TechLevel=15", SectionLines(saved, "USSR"));
         }
 
+        private static string FixtureWithCarryOver(string value)
+        {
+            string[] lines = File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scmm7ea.ini"))
+                .Select(l => l.StartsWith("CarryOverMoney=") ? "CarryOverMoney=" + value : l).ToArray();
+            string path = TestPaths.Output("carryover-fixture.ini");
+            File.WriteAllLines(path, lines);
+            return path;
+        }
+
+        [Theory]
+        [InlineData("0.125", 12)]
+        [InlineData("1", 100)]
+        [InlineData("40%", 40)]
+        public void CarryOverMoneyLoadsAsTheGameReadsItAndSavesAsWritten(string written, int percent)
+        {
+            // Red Alert reads the key as a fixed-point fraction: "1" is all of it, "0.25" a quarter.
+            IGamePlugin plugin = EditorHost.Shared.Load(FixtureWithCarryOver(written), out _);
+            Assert.Equal(percent, plugin.Map.BasicSection.CarryOverMoney);
+            string outPath = TestPaths.Output("carryover-fixture-saved.ini");
+            plugin.Save(outPath, FileType.INI);
+            Assert.Contains("CarryOverMoney=" + written, SectionLines(File.ReadAllLines(outPath), "Basic"));
+        }
+
+        [Fact]
+        public void AMapWithoutCarryOverMoneyCarriesNothingAndSavesWithoutIt()
+        {
+            string path = TestPaths.Output("carryover-absent-fixture.ini");
+            File.WriteAllLines(path, File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scmm7ea.ini")).Where(l => !l.StartsWith("CarryOverMoney=")));
+            IGamePlugin plugin = EditorHost.Shared.Load(path, out _);
+            Assert.Equal(0, plugin.Map.BasicSection.CarryOverMoney);
+            string outPath = TestPaths.Output("carryover-absent-saved.ini");
+            plugin.Save(outPath, FileType.INI);
+            Assert.DoesNotContain(SectionLines(File.ReadAllLines(outPath), "Basic"), l => l.StartsWith("CarryOverMoney="));
+        }
+
+        [Fact]
+        public void AChangedCarryOverMoneySavesAsAFraction()
+        {
+            IGamePlugin plugin = EditorHost.Shared.Load(FixtureWithCarryOver("0.125"), out _);
+            plugin.Map.BasicSection.CarryOverMoney = 25;
+            string outPath = TestPaths.Output("carryover-changed-saved.ini");
+            plugin.Save(outPath, FileType.INI);
+            Assert.Contains("CarryOverMoney=0.25", SectionLines(File.ReadAllLines(outPath), "Basic"));
+        }
+
         [Fact]
         public void ABriefingWithAGapInItsLineNumbersLoadsWhole()
         {

@@ -49,6 +49,36 @@ namespace MobiusCore.Tests
             RoundTrip(Path.Combine(TestPaths.TfMaps, mapName), TestPaths.Oracle(Path.Combine("saves", mapName)), mapName);
         }
 
+        /// <summary>Lines where this editor deliberately writes what the game reads instead of what the fork writes; a null line is left out.</summary>
+        private static readonly Dictionary<string, (string Fork, string Ours)[]> ExpectedDifferences = new Dictionary<string, (string, string)[]>
+        {
+            ["scm01ea.ini"] = new[] { ("CarryOverMoney=25", "CarryOverMoney=0.25") },
+            ["scm03ea.ini"] = new[] { ("CarryOverMoney=25", "CarryOverMoney=0.25") },
+            ["scmd9ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scme7ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmf3ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmf9ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmg0ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmg2ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmg4ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmg5ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmg6ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+            ["scmh7ea.ini"] = new[] { ("CarryOverMoney=100", (string)null) },
+        };
+
+        private static byte[] WithExpectedDifferences(byte[] oracle, string mapName)
+        {
+            if (!ExpectedDifferences.TryGetValue(mapName, out var differences)) return oracle;
+            string text = System.Text.Encoding.Latin1.GetString(oracle);
+            foreach (var (fork, ours) in differences)
+            {
+                string[] parts = text.Split("\r\n" + fork + "\r\n");
+                Assert.True(parts.Length == 2, $"{mapName}: expected difference '{fork}' no longer appears exactly once in the oracle");
+                text = parts[0] + "\r\n" + (ours == null ? "" : ours + "\r\n") + parts[1];
+            }
+            return System.Text.Encoding.Latin1.GetBytes(text);
+        }
+
         private void RoundTrip(string mapPath, string oraclePath, string mapName)
         {
             Assert.True(File.Exists(oraclePath), "Oracle save missing; run oracle/regen.sh: " + oraclePath);
@@ -59,10 +89,10 @@ namespace MobiusCore.Tests
             string outPath = TestPaths.Output(Path.Combine("saves", mapName));
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             plugin.Save(outPath, FileType.INI);
-            byte[] expected = File.ReadAllBytes(oraclePath), actual = File.ReadAllBytes(outPath);
+            byte[] expected = WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), actual = File.ReadAllBytes(outPath);
             if (!expected.SequenceEqual(actual))
             {
-                string[] e = File.ReadAllLines(oraclePath), a = File.ReadAllLines(outPath);
+                string[] e = System.Text.Encoding.Latin1.GetString(expected).Split("\r\n"), a = File.ReadAllLines(outPath);
                 int line = Enumerable.Range(0, Math.Min(e.Length, a.Length)).FirstOrDefault(i => e[i] != a[i], Math.Min(e.Length, a.Length));
                 string detail = $"{mapName}: {expected.Length} vs {actual.Length} bytes; first differing line {line + 1}: expected '{(line < e.Length ? e[line] : "<eof>")}' got '{(line < a.Length ? a[line] : "<eof>")}'";
                 output.WriteLine(detail);

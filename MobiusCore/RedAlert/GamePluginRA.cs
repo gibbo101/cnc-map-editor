@@ -919,7 +919,16 @@ namespace MobiusEditor.RedAlert
         {
             // Basic info
             BasicSection basic = (BasicSection)Map.BasicSection;
+            string carryOverText = ini.Sections["Basic"]?.TryGetValue("CarryOverMoney");
             INISection basicSection = INITools.ParseAndLeaveRemainder(ini, "Basic", basic, new MapContext(Map, true));
+            // The game carries nothing over when the key is absent.
+            carryOverMoneyAsRead = (0, null);
+            basic.CarryOverMoney = 0;
+            if (carryOverText != null)
+            {
+                carryOverMoneyAsRead = TryParseFixedPercent(carryOverText, out int carryOver) ? (carryOver, carryOverText) : ((int, string)?)null;
+                basic.CarryOverMoney = carryOverMoneyAsRead?.Percent ?? 0;
+            }
             if (basicSection != null)
             {
                 List<string> movies = new List<string>(movieTypesRa);
@@ -3922,6 +3931,21 @@ namespace MobiusEditor.RedAlert
                 basic.Name = String.Join(" ", name);
             }
             INITools.FillAndReAdd(ini, "Basic", basic, new MapContext(Map, false), true);
+            if (carryOverMoneyAsRead is (int carryOver, var carryOverText) && carryOver == basic.CarryOverMoney)
+            {
+                if (carryOverText == null)
+                {
+                    ini.Sections["Basic"].Remove("CarryOverMoney");
+                }
+                else
+                {
+                    ini.Sections["Basic"]["CarryOverMoney"] = carryOverText;
+                }
+            }
+            else
+            {
+                ini.Sections["Basic"]["CarryOverMoney"] = FixedPercentText(basic.CarryOverMoney);
+            }
             Map.MapSection.FixBounds(null);
             INITools.FillAndReAdd(ini, "Map", Map.MapSection, new MapContext(Map, false), true);
             if (!forSteam && Map.SteamSection.PublishedFileId != 0)
@@ -5934,6 +5958,32 @@ namespace MobiusEditor.RedAlert
         #endregion
 
         /// <summary>Writes back entries the profile could not interpret, after the known ones in the same section.</summary>
+        /// <summary>The map's CarryOverMoney as loaded, as a percentage and as written (null when absent), so an unchanged value saves as it was.</summary>
+        private (int Percent, string Text)? carryOverMoneyAsRead;
+
+        /// <summary>A percentage as the game's fixed-point reader takes it: "0.25" and "25%" are a quarter, "1" all of it.</summary>
+        private static bool TryParseFixedPercent(string text, out int percent)
+        {
+            text = text.Trim();
+            bool ok;
+            if (text.EndsWith("%"))
+            {
+                ok = Int32.TryParse(text.TrimEnd('%'), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out percent);
+            }
+            else
+            {
+                ok = Decimal.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out decimal fraction);
+                percent = ok ? (int)Math.Round(fraction * 100) : 0;
+            }
+            percent = Math.Min(Math.Max(percent, 0), 100);
+            return ok;
+        }
+
+        private static string FixedPercentText(int percent)
+        {
+            return (percent / 100M).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         private void AppendUnknownEntries(INISection section, string sectionName, ref int nextIndex)
         {
             foreach (UnknownEntry entry in Map.UnknownEntries.Where(u => string.Equals(u.Section, sectionName, StringComparison.OrdinalIgnoreCase)))
