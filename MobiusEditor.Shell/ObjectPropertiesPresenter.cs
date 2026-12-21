@@ -18,7 +18,8 @@ namespace MobiusEditor.Shell
     public sealed class ObjectPropertiesPresentation
     {
         public string Title { get; internal set; }
-        public IReadOnlyList<string> Houses { get; internal set; } = new List<string>();
+        public HousePicker Houses { get; internal set; }
+        /// <summary>The internal name of the owner.</summary>
         public string House { get; internal set; }
         public bool HouseEnabled { get; internal set; }
         public bool StrengthEnabled { get; internal set; }
@@ -49,7 +50,7 @@ namespace MobiusEditor.Shell
             Map map = plugin.Map;
             ObjectPropertiesPresentation p = new ObjectPropertiesPresentation
             {
-                Houses = map.Houses.Select(h => h.Type.Name).ToList(),
+                Houses = new HousePicker(map.Houses.Select(h => h.Type)),
             };
             switch (techno)
             {

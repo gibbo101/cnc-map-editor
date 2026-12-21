@@ -59,18 +59,29 @@ overlay under its own name.
 ## `houses`
 
 ```json
-"houses": [ { "name": "BadGuy", "unit_color": "BAD_UNIT", "building_color": "BAD_STRUCTURE" },
-            { "name": "USSR", "unit_color": "TF_USSR", "building_color": "TF_USSR", "file_prefix": "TF", "solo_only": true } ]
+"houses": [ { "name": "BadGuy", "display_name": "Nod", "unit_color": "BAD_UNIT", "building_color": "BAD_STRUCTURE" },
+            { "name": "USSR", "unit_color": "TF_USSR", "building_color": "TF_USSR", "file_prefix": "TF", "solo_only": true },
+            { "name": "Germany", "display_name": "TS GDI" } ]
 ```
 
-Red Alert houses the mod's DLL repaints. `name` is the house as maps write it. `unit_color`
-paints units, infantry and aircraft, and `building_color` paints buildings. Each is a team colour
-name from the mod's `Data/XML/CNCRATEAMCOLORS.XML`; give one or both. A missing
-`building_color` follows `unit_color`. A name the colour file doesn't define leaves that part of
-the house in its stock colour. With `file_prefix` the colours apply only to maps whose file
-name starts with it, ignoring case, as a DLL that repaints by mission does. A new map counts as
-unnamed until it is saved. With `"solo_only": true` they apply only to single-player maps
-(`SoloMission`), and follow that flag as it changes. The first mod to name a house wins.
+Red Alert houses the mod names or its DLL repaints. `name` is the house as maps write it. Give a
+`display_name`, a colour, or both.
+
+`display_name` is what authors call the house. The editor's house lists, trigger arguments and
+trigger summaries then show it with the internal name, as `Nod (BadGuy)`; a house without one shows
+as `Spain`. It is only a label: it applies to every map, whatever `file_prefix` and `solo_only`
+say, and maps, `cncmap edit` and mission files keep the internal name.
+
+`unit_color` paints units, infantry and aircraft, and `building_color` paints buildings. Each is a
+team colour name from the mod's `Data/XML/CNCRATEAMCOLORS.XML`. A missing `building_color` follows
+`unit_color`. A name the colour file doesn't define leaves that part of the house in its stock
+colour. With `file_prefix` the colours apply only to maps whose file name starts with it, ignoring
+case, as a DLL that repaints by mission does. A new map counts as unnamed until it is saved. With
+`"solo_only": true` they apply only to single-player maps (`SoloMission`), and follow that flag as
+it changes.
+
+The first entry for a house wins whole, across all loaded mods: a later one adds neither a name nor
+colours, so put both in one entry.
 
 ## `quarries`
 

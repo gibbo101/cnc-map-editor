@@ -49,7 +49,7 @@ namespace MobiusEditor.Shell.Tests
                 Unit unit = doc.PlaceUnit(new Point(20, 20), doc.AvailableUnits().First(t => t.IsGroundUnit));
                 ObjectPropertiesPresentation p = ObjectPropertiesPresenter.For(doc.Plugin, unit);
                 Assert.True(p.HouseEnabled);
-                Assert.Equal(doc.Map.Houses.Select(h => h.Type.Name).ToList(), p.Houses);
+                Assert.Equal(doc.Map.Houses.Select(h => h.Type.Label).ToList(), p.Houses.Labels);
                 Assert.True(p.StrengthEnabled);
                 Assert.Equal(256, p.Strength);
                 Assert.True(p.DirectionVisible);

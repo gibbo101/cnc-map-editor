@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="../MobiusEditor.App/MobiusEditor.App.csproj" />
     <Compile Include="../MobiusCore.Tests/TestPaths.cs" Link="TestPaths.cs" />
+    <Compile Include="../MobiusCore.Tests/NamingMod.cs" Link="NamingMod.cs" />
   </ItemGroup>
 </Project>

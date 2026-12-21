@@ -27,6 +27,7 @@ namespace MobiusEditor.App
         private bool painting, erasing;
         private object selectedObject;
         private bool updatingProperties;
+        private MobiusEditor.Shell.HousePicker placementHouses, propertyHouses;
         private System.Drawing.Point? pointerSubPixel;
         private object dragObject;
         private System.Drawing.Point? dragStartCell;
@@ -63,9 +64,9 @@ namespace MobiusEditor.App
             EraserButton.IsCheckedChanged += (s, e) => GhostBorder.IsVisible = false;
             HouseCombo.SelectionChanged += (s, e) =>
             {
-                if (document?.Map != null && HouseCombo.SelectedItem is string houseName)
+                if (document?.Map != null && placementHouses?.At(HouseCombo.SelectedIndex) is MobiusEditor.Model.HouseType house)
                 {
-                    document.PlacementHouse = document.Map.HouseTypes.First(h => h.Name == houseName);
+                    document.PlacementHouse = house;
                 }
             };
             PaletteSearch.TextChanged += (s, e) => ApplyPaletteFilters();
@@ -176,8 +177,9 @@ namespace MobiusEditor.App
             {
                 PropertiesPanel.IsVisible = true;
                 PropTitle.Text = p.Title;
-                PropHouse.ItemsSource = p.Houses.ToList();
-                PropHouse.SelectedItem = p.House;
+                propertyHouses = p.Houses;
+                PropHouse.ItemsSource = p.Houses.Labels;
+                PropHouse.SelectedIndex = p.Houses.IndexOf(p.House);
                 PropHouse.IsEnabled = p.HouseEnabled;
                 PropStrength.Value = p.Strength;
                 PropStrength.IsEnabled = p.StrengthEnabled;
@@ -219,9 +221,7 @@ namespace MobiusEditor.App
         {
             PropHouse.SelectionChanged += (s, e) =>
             {
-                if (updatingProperties || !(PropHouse.SelectedItem is string houseName)) return;
-                MobiusEditor.Model.HouseType house = document.Map.HouseTypes.FirstOrDefault(h => h.Name == houseName);
-                if (house == null) return;
+                if (updatingProperties || !(propertyHouses?.At(PropHouse.SelectedIndex) is MobiusEditor.Model.HouseType house)) return;
                 ApplyProperty(o =>
                 {
                     switch (o)
@@ -781,7 +781,8 @@ namespace MobiusEditor.App
                 SetPaletteRows(InfantryPalette, GroupedEntries(document.AvailableInfantry()));
                 SetPaletteRows(SmudgePalette, document.AvailableSmudge().Select(t => new PaletteEntry(MobiusEditor.Shell.PaletteItem.From(t))));
                 SetPaletteRows(WaypointPalette, document.Map.Waypoints.Select((w, i) => (object)(i + ": " + w.Name)));
-                HouseCombo.ItemsSource = document.Map.HouseTypes.Select(h => h.Name).ToList();
+                placementHouses = new MobiusEditor.Shell.HousePicker(document.Map.HouseTypes);
+                HouseCombo.ItemsSource = placementHouses.Labels;
                 HouseCombo.SelectedIndex = 0;
                 HouseCombo.IsEnabled = true;
                 paletteForPlugin = document.Plugin;

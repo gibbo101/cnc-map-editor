@@ -19,6 +19,7 @@ namespace MobiusEditor.App
     {
         private readonly MapDocument document;
         private readonly MapDocument.TriggerEditSession session;
+        private readonly HousePicker houses;
         private bool committed;
         private bool updating;
         private ArgSlot event1Slot, event2Slot, action1Slot, action2Slot;
@@ -39,7 +40,8 @@ namespace MobiusEditor.App
             this.document = document;
             session = document.BeginTriggerEdit();
             IGamePlugin plugin = document.Plugin;
-            HouseCombo.ItemsSource = House.None.Yield().Concat(document.Map.Houses.Select(h => h.Type.Name)).ToList();
+            houses = new HousePicker(document.Map.Houses.Select(h => h.Type), withNone: true);
+            HouseCombo.ItemsSource = houses.Labels;
             PersistenceCombo.ItemsSource = Trigger.PersistenceNames.ToList();
             EventControlCombo.ItemsSource = Trigger.MultiStyleNames.ToList();
             event1Slot = new ArgSlot(this, Event1Type, Event1Nud, Event1Value, () => Selected?.Event1, null);
@@ -53,7 +55,7 @@ namespace MobiusEditor.App
             CheckButton.Click += (s, e) => CheckTriggers();
             FilterBox.TextChanged += (s, e) => RefreshList(Selected);
             TriggerList.SelectionChanged += (s, e) => { if (!updating) RefreshDetail(); };
-            HouseCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && HouseCombo.SelectedItem is string h) { Selected.House = h; UpdateSummary(); } };
+            HouseCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && houses.NameAt(HouseCombo.SelectedIndex) is string h) { Selected.House = h; UpdateSummary(); } };
             PersistenceCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && PersistenceCombo.SelectedIndex >= 0) { Selected.PersistentType = (TriggerPersistentType)PersistenceCombo.SelectedIndex; UpdateSummary(); } };
             EventControlCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && EventControlCombo.SelectedIndex >= 0) { Selected.EventControl = (TriggerMultiStyleType)EventControlCombo.SelectedIndex; ApplyEventControl(); UpdateSummary(); } };
             OkButton.Click += (s, e) => { session.Commit(); committed = true; Close(); };
@@ -95,13 +97,13 @@ namespace MobiusEditor.App
             if (error == null) RefreshList(Selected);
         }
 
-        /// <summary>The filter matches name, house, and the trigger's event/action type names.</summary>
+        /// <summary>The filter matches name, house (either of its names), and the trigger's event/action type names.</summary>
         private bool MatchesFilter(Trigger t)
         {
             string filter = FilterBox.Text?.Trim();
             if (string.IsNullOrEmpty(filter)) return true;
             return (t.Name?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
-                || (t.House?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (document.Map.HouseLabel(t.House)?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (t.Event1.EventType?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (t.Event2.EventType?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (t.Action1.ActionType?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
@@ -139,8 +141,7 @@ namespace MobiusEditor.App
             }
             updating = true;
             RenameBox.Text = t.Name;
-            List<string> houses = (List<string>)HouseCombo.ItemsSource;
-            HouseCombo.SelectedIndex = Math.Max(0, houses.FindIndex(h => h.Equals(t.House ?? House.None, StringComparison.OrdinalIgnoreCase)));
+            HouseCombo.SelectedIndex = Math.Max(0, houses.IndexOf(t.House ?? House.None));
             PersistenceCombo.SelectedIndex = (int)t.PersistentType;
             EventControlCombo.SelectedIndex = (int)t.EventControl;
             updating = false;

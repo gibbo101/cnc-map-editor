@@ -125,7 +125,7 @@ namespace MobiusEditor.RedAlert
             {
                 case TriggerArgType.HouseType:
                     return (-1L, House.None).Yield()
-                        .Concat(map.Houses.Select(h => ((long)h.Type.ID, h.Type.Name))).ToList();
+                        .Concat(map.Houses.Select(h => ((long)h.Type.ID, h.Type.Label))).ToList();
                 case TriggerArgType.BuildingType:
                     return map.BuildingTypes.Select(t => ((long)t.ID, t.DisplayNameWithTheaterInfo)).ToList();
                 case TriggerArgType.UnitType:

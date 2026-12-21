@@ -38,6 +38,10 @@ namespace MobiusEditor.Model
         public int ID { get; private set; }
         public string Name { get; private set; }
         public string DisplayName { get { return nameId == null ? Name : Globals.TheGameTextManager[this.nameId]; } }
+        /// <summary>The name a mod gives the house; null when it gives none.</summary>
+        public string ModName { get; set; }
+        /// <summary>How the editor shows the house: "GDI (GoodGuy)" when a mod names it, otherwise the name maps use.</summary>
+        public string Label => ModName == null || ModName == Name ? Name : $"{ModName} ({Name})";
         /// <summary>This is the Neutral side house. This information can be used to get a default House for certain neutral objects.</summary>
         public bool IsCivilian => Flags.HasFlag(HouseTypeFlag.Civilian);
         /// <summary>This is a House for special purposes that doesn't actually exist as playable side in the game, meaning it should not be included in normal lists.</summary>
@@ -75,8 +79,8 @@ namespace MobiusEditor.Model
         {
         }
 
-        /// <summary>A separate instance with the same identity, for colours one map may change.</summary>
-        public HouseType Clone() => new HouseType(ID, Name, nameId, Flags, UnitTeamColor, BuildingTeamColor, OutlineColor);
+        /// <summary>A separate instance with the same identity, for the name and colours a mod may give it on one map.</summary>
+        public HouseType Clone() => new HouseType(ID, Name, nameId, Flags, UnitTeamColor, BuildingTeamColor, OutlineColor) { ModName = ModName };
 
         public void SetTeamColors(string unitTeamColor, string buildingTeamColor)
         {

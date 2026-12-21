@@ -40,11 +40,11 @@ namespace MobiusEditor.App
             RA.BasicSection raBasic = basic as RA.BasicSection;
             NameBox.Text = basic.Name;
             AuthorBox.Text = basic.Author;
-            List<string> houses = map.HouseTypes.Select(h => h.Name).ToList();
-            PlayerCombo.ItemsSource = houses;
-            PlayerCombo.SelectedItem = houses.FirstOrDefault(h => h.Equals(basic.Player, StringComparison.OrdinalIgnoreCase));
-            BasePlayerCombo.ItemsSource = houses;
-            BasePlayerCombo.SelectedItem = houses.FirstOrDefault(h => h.Equals(basic.BasePlayer, StringComparison.OrdinalIgnoreCase));
+            HousePicker players = new HousePicker(map.HouseTypes);
+            PlayerCombo.ItemsSource = players.Labels;
+            PlayerCombo.SelectedIndex = players.IndexOf(basic.Player);
+            BasePlayerCombo.ItemsSource = players.Labels;
+            BasePlayerCombo.SelectedIndex = players.IndexOf(basic.BasePlayer);
             PercentNud.Value = basic.Percent;
             CarryOverMoneyNud.Value = basic.CarryOverMoney;
             CarryOverCapNud.Value = basic.CarryOverCap;
@@ -101,11 +101,12 @@ namespace MobiusEditor.App
             EdgeCombo.ItemsSource = Globals.MapEdges;
             foreach (HouseType ally in map.HouseTypes.Where(h => h.IsForAlliances))
             {
-                AlliesPanel.Children.Add(new CheckBox { Content = ally.Name, Tag = ally.ID });
+                AlliesPanel.Children.Add(new CheckBox { Content = ally.Label, Tag = ally.ID });
             }
-            HouseCombo.ItemsSource = houseValues.Keys.ToList();
-            HouseCombo.SelectionChanged += (s, e) => ShowHouse(HouseCombo.SelectedItem as string);
-            HouseCombo.SelectedItem = houseValues.Keys.FirstOrDefault();
+            HousePicker houses = new HousePicker(map.Houses.Select(h => h.Type));
+            HouseCombo.ItemsSource = houses.Labels;
+            HouseCombo.SelectionChanged += (s, e) => ShowHouse(houses.NameAt(HouseCombo.SelectedIndex));
+            HouseCombo.SelectedIndex = 0;
 
             OkButton.Click += (s, e) =>
             {
@@ -114,8 +115,8 @@ namespace MobiusEditor.App
                 {
                     basic.Name = NameBox.Text;
                     basic.Author = AuthorBox.Text;
-                    if (PlayerCombo.SelectedItem is string player) basic.Player = player;
-                    if (BasePlayerCombo.SelectedItem is string basePlayer) basic.BasePlayer = basePlayer;
+                    if (players.NameAt(PlayerCombo.SelectedIndex) is string player) basic.Player = player;
+                    if (players.NameAt(BasePlayerCombo.SelectedIndex) is string basePlayer) basic.BasePlayer = basePlayer;
                     basic.Percent = (int)(PercentNud.Value ?? basic.Percent);
                     basic.CarryOverMoney = (int)(CarryOverMoneyNud.Value ?? basic.CarryOverMoney);
                     basic.CarryOverCap = (int)(CarryOverCapNud.Value ?? basic.CarryOverCap);
