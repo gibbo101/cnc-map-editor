@@ -259,6 +259,9 @@ Red Dust round trips now keep the rebuild list, a gapped briefing and absent tec
 the fork saves EA's `0.25` as `25`, which the game caps at 100%. The fix is
 `artifacts/carryover-fraction.patch` (tests included); it breaks the oracle on scm01ea and
 scm03ea, so whether to diverge from the fork there is his call.
+Manifests can now declare `terrain` (6f87f83); TF emits its ten desert trees and rocks from the
+DLL's tables. TIB01 on the TD slots needs a TF tileset copy (`TD_TERRAIN_DESERT.XML` etc.) that
+adds the tile; check the editor draws it once TF ships one.
 
 ## Earlier (2026-12-18 — TF campaigns begin; TD theatres open)
 
