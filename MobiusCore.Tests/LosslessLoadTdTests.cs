@@ -231,5 +231,21 @@ namespace MobiusCore.Tests
                 .Concat(Enumerable.Range(0, limit + 1).Select(i => i + "=GoodGuy,LTNK,256,2000,0,Guard,None")).ToArray());
             Assert.Contains($"({limit + 1} > {limit})", Load(fixture, out _).Validate(FileType.INI, false, false));
         }
+
+        [Fact]
+        public void ATriggerNamingAnUnknownTeamIsReported()
+        {
+            string ini = FixtureWith("unknown-team", "[TeamTypes]", "[Triggers]", "gone=Time,Create Team,10,GoodGuy,nosuch,0");
+            EditorHost.SharedFor(GameType.TiberianDawn).Load(ini, out string[] errors);
+            Assert.Contains(errors, e => e.Contains("unknown teamtype 'nosuch'"));
+        }
+
+        [Fact]
+        public void TdOrdersAreReadWhateverTheirCase()
+        {
+            string ini = FixtureWith("order-case", "[Infantry]", "0=GoodGuy,C3,256,2000,0,GUARD,0,None");
+            IGamePlugin plugin = EditorHost.SharedFor(GameType.TiberianDawn).Load(ini, out _);
+            Assert.Equal("Guard", plugin.Map.Technos.OfType<InfantryGroup>().Single().Occupier.Infantry.Single(i => i != null).Mission);
+        }
     }
 }

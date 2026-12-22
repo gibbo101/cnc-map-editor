@@ -1066,6 +1066,7 @@ namespace MobiusEditor.TiberianDawn
             bool skipSoleStuff = forSole && Globals.NoOwnedObjectsInSole;
             LoadBriefing(ini, errors, ref modified);
             LoadSteamInfo(ini, errors, ref modified);
+            errors.AddRange(ini.RepeatedKeys.Select(r => String.Format("[{0}] has more than one '{1}'; only the first is read, as in the game.", r.Section, r.Key)));
             List<TeamType> teamTypes = LoadTeamTypes(ini, errors, ref modified);
             Map.TeamTypes.AddRange(teamTypes);
             List<Trigger> triggers = LoadTriggers(ini, errors, ref modified);
@@ -1479,7 +1480,7 @@ namespace MobiusEditor.TiberianDawn
                     else
                     {
                         team = Map.TeamTypes.FirstOrDefault(tt => tt.Name.Equals(tokens[4], StringComparison.OrdinalIgnoreCase))?.Name ?? TeamType.None;
-                        if (TeamType.IsEmpty(tokens[4]))
+                        if (TeamType.IsEmpty(team))
                         {
                             errors.Add(String.Format("Trigger '{0}' references unknown teamtype '{1}'; reverting to 'None'.", kvp.Key, tokens[4]));
                             modified = true;
@@ -1734,7 +1735,7 @@ namespace MobiusEditor.TiberianDawn
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5])).FirstOrDefault(),
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault(),
                     Trigger = tokens[7]
                 };
                 infantryGroup.Infantry[stoppingPos] = inf;
@@ -1998,7 +1999,7 @@ namespace MobiusEditor.TiberianDawn
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5])).FirstOrDefault() ?? Map.GetDefaultMission(aircraftType)
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault() ?? Map.GetDefaultMission(aircraftType)
                 };
                 if (newAir.House == null)
                 {
