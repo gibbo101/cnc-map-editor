@@ -1261,7 +1261,7 @@ namespace MobiusEditor.Shell
             return new Point(cx, cy);
         }
 
-        /// <summary>What sits on a cell, for a status line: template, overlay, and any object.</summary>
+        /// <summary>What sits on a cell, for a status line: template, overlay, any object, and what the file keeps there unseen.</summary>
         public string Describe(Point cell)
         {
             if (Plugin == null) return "";
@@ -1272,6 +1272,8 @@ namespace MobiusEditor.Shell
             if (t != null) s += $" {t.Type.Name}:{t.Icon}"; else s += " clear";
             if (o != null) s += $" +{o.Type.Name}:{o.Icon}";
             if (occ != null) s += " " + occ.GetType().Name;
+            string[] hidden = Map.Metrics.GetCell(cell, out int number) ? Map.HiddenAt(number).Select(u => u.TypeName).ToArray() : Array.Empty<string>();
+            if (hidden.Length > 0) s += "; also in the file here, not shown: " + string.Join(", ", hidden);
             return s;
         }
 

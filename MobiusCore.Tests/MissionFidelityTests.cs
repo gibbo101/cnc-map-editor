@@ -34,6 +34,45 @@ namespace MobiusCore.Tests
             return File.ReadAllLines(path).SkipWhile(l => l != "[" + section + "]").Skip(1).TakeWhile(l => !l.StartsWith("[")).Where(l => l != "").ToArray();
         }
 
+        [Theory]
+        [InlineData("yes", true)]
+        [InlineData("no", false)]
+        public void OnlyACoopMissionMayHaveAPlayerStartOutsideTheBounds(string coop, bool saves)
+        {
+            string name = "coop-starts-" + coop;
+            IGamePlugin plugin = Load(name, out _, "[Basic]", "Name=Co-op", "Player=Multi1", "NewINIFormat=3", "IsCoopMode=" + coop,
+                "[Map]", "Theater=TEMPERATE", "X=20", "Y=20", "Width=60", "Height=60",
+                "[Waypoints]", "0=5160", "1=5170", "2=130");
+            Assert.Equal(saves, string.IsNullOrEmpty(plugin.Validate(FileType.INI, false, false)));
+            Assert.Equal(saves, plugin.Validate(FileType.None, false, true)?.Contains("outside the map bounds") == true);
+            if (saves) Assert.Contains("2=130", Saved(plugin, name, "Waypoints"));
+        }
+
+        [Fact]
+        public void OrdersAreReadWhateverTheirCase()
+        {
+            IGamePlugin plugin = Load("order-case", out string[] errors, "[UNITS]", "0=Spain,MCV,256,8040,0,guard,None", "[INFANTRY]", "0=Spain,C3,256,8050,0,AREA GUARD,0,None");
+            Assert.EndsWith(",Guard,None", Saved(plugin, "order-case", "UNITS").Single());
+            Assert.EndsWith(",Area Guard,0,None", Saved(plugin, "order-case", "INFANTRY").Single());
+            Assert.DoesNotContain(errors, e => e.Contains("unknown orders"));
+        }
+
+        [Fact]
+        public void ATeamThatJumpsPastItsLastOrderStillEnds()
+        {
+            IGamePlugin plugin = Load("jump", out _, "[TeamTypes]", "gdi4=8,1,7,0,0,-1,-1,1,1TNK:1,4,3:0,3:1,5:2,6:4");
+            Assert.EndsWith(",4,3:0,3:1,5:2,6:4", Saved(plugin, "jump", "TeamTypes").Single());
+        }
+
+        [Fact]
+        public void OfSeveralTriggersWithOneNameTheFirstCounts()
+        {
+            IGamePlugin plugin = Load("repeated", out string[] errors, "[Trigs]",
+                "Map1=0,1,0,0,13,-1,180,0,-1,0,28,-1,-1,1,0,-1,-1,-1", "Map1=0,1,0,0,13,-1,200,0,-1,0,28,-1,-1,2,0,-1,-1,-1");
+            Assert.Equal(180, Assert.Single(plugin.Map.Triggers).Event1.Data);
+            Assert.Contains(errors, e => e.Contains("[Trigs] has more than one 'Map1'"));
+        }
+
         [Fact]
         public void ASecondActionTheMapSwitchedOffStaysOff()
         {

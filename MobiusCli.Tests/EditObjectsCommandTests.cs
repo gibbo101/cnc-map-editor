@@ -172,6 +172,20 @@ namespace MobiusCli.Tests
         }
 
         [Fact]
+        public void ErasingSaysWhatTheFileStillKeepsThere()
+        {
+            string first = TestPaths.Output("cli-hidden-first.ini"), stacked = TestPaths.Output("cli-hidden-stacked.ini");
+            Edit(GameType.RedAlert, first, "--place-unit", "2TNK@50,50");
+            List<string> lines = File.ReadAllLines(first).ToList();
+            int tank = lines.FindIndex(l => l.Contains(",2TNK,") && l.Contains("," + (50 * 128 + 50) + ","));
+            lines.Insert(tank + 1, "900=" + lines[tank].Split('=')[1].Replace("2TNK", "JEEP"));
+            File.WriteAllLines(stacked, lines);
+            StringWriter o = new StringWriter();
+            Assert.Equal(0, Commands.Edit(Invocation.Parse(new[] { "edit", stacked, "--out", TestPaths.Output("cli-hidden-erased.ini"), "--erase-unit", "50,50" }), EditorHost.SharedFor(GameType.RedAlert), o));
+            Assert.Contains("note: JEEP is still in the file at 50,50", o.ToString());
+        }
+
+        [Fact]
         public void PlacesTerrainAndWaypoints()
         {
             Map map = EditRa("cli-objects-terrain",

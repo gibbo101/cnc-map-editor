@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace MobiusEditor.Model
 {
@@ -24,6 +25,32 @@ namespace MobiusEditor.Model
             Reason = reason;
             IsKnownContent = isKnownContent;
             ModSource = modSource;
+        }
+
+        /// <summary>The name of the type the entry places, or the overlay's number.</summary>
+        public string TypeName => IsPlacedObject(Section) ? Value.Split(',').ElementAtOrDefault(1) : Value.Split(',')[0];
+
+        /// <summary>The number of the cell the entry is placed on; null for a rebuild-list entry.</summary>
+        public int? Cell
+        {
+            get
+            {
+                if (Section.Equals("Base", StringComparison.OrdinalIgnoreCase)) return null;
+                return int.TryParse(IsPlacedObject(Section) ? Value.Split(',').ElementAtOrDefault(3) : Key, out int cell) ? cell : (int?)null;
+            }
+        }
+
+        private static bool IsPlacedObject(string section)
+        {
+            switch (section.ToUpperInvariant())
+            {
+                case "STRUCTURES":
+                case "UNITS":
+                case "SHIPS":
+                case "AIRCRAFT":
+                case "INFANTRY": return true;
+                default: return false;
+            }
         }
 
         /// <summary>The same entry under another key.</summary>

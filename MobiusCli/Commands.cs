@@ -66,6 +66,8 @@ namespace MobiusCli
             string mapPath = MapArg(inv);
             IGamePlugin plugin = session.Load(mapPath, out string[] notes);
             int problems = 0;
+            string warnings = plugin.Validate(FileType.None, false, true);
+            if (!string.IsNullOrWhiteSpace(warnings)) notes = notes.Append(warnings.Trim()).ToArray();
             foreach (string n in notes) o.WriteLine("note: " + n);
             List<string> requiredMods = RequiredMods(plugin.Map, session);
             // Needing a mod is not a problem while the mod is active; without it the map's
@@ -77,7 +79,7 @@ namespace MobiusCli
                 o.WriteLine($"problem: the map is on the {plugin.Map.Metrics.Width} grid (NewINIFormat=4), and no loaded mod declares it; the stock game can't load it.");
                 problems++;
             }
-            string blocking = plugin.Validate(FileType.INI, false, true);
+            string blocking = plugin.Validate(FileType.INI, false, false);
             if (!string.IsNullOrWhiteSpace(blocking)) { o.WriteLine("blocking: " + blocking.Trim()); problems++; }
             string suffix = notes.Length == 0 ? "" : $" ({notes.Length} note(s))";
             o.WriteLine(problems == 0 ? "ok" + suffix : problems + " problem(s)" + suffix);

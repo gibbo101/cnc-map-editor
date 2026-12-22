@@ -872,6 +872,7 @@ namespace MobiusEditor.RedAlert
             bool expansionEnabled = LoadAftermath(ini);
             LoadMapInfo(ini, errors, ref modified);
             LoadSteamInfo(ini);
+            errors.AddRange(ini.RepeatedKeys.Select(r => String.Format("[{0}] has more than one '{1}'; only the first is read, as in the game.", r.Section, r.Key)));
             List<TeamType> teamTypes = this.LoadTeamTypes(ini, errors, ref modified);
             List<Trigger> triggers = this.LoadTriggers(ini, errors, ref modified);
             // Rules should be applied in advance to correctly set bibs.
@@ -1191,6 +1192,12 @@ namespace MobiusEditor.RedAlert
                             }
                             argError = String.Format("Team Type '{0}', orders index {1} ('{2}'), has a bad value {3} for a Cell argument; {4} to {5}.",
                                 kvp.Key, i, mission.Mission, argStr + (valreset ? "" : " (0x" + arg.ToString("X8") + ")"), valreset ? "reverting" : "fixing", argCorrect);
+                        }
+                        else if (mission.ArgType == TeamMissionArgType.MissionNumber && arg >= missionsMax && arg <= 0xFFFFFF)
+                        {
+                            // The game disbands a team that jumps past its last order.
+                            errors.Add(String.Format("Team Type '{0}', orders index {1} ('{2}'), jumps to order {3}, past the last one, which ends the team; kept as-is.",
+                                kvp.Key, i, mission.Mission, arg));
                         }
                         else if (mission.ArgType == TeamMissionArgType.MissionNumber && (arg < 0 || arg >= missionsMax))
                         {
@@ -1811,7 +1818,7 @@ namespace MobiusEditor.RedAlert
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5])).FirstOrDefault(),
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault(),
                 };
                 if (newUnit.House == null)
                 {
@@ -1978,7 +1985,7 @@ namespace MobiusEditor.RedAlert
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5])).FirstOrDefault(),
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault(),
                 };
                 if (newAir.House == null)
                 {
@@ -2114,7 +2121,7 @@ namespace MobiusEditor.RedAlert
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5])).FirstOrDefault(),
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault(),
                 };
                 if (newShip.House == null)
                 {
@@ -2336,7 +2343,7 @@ namespace MobiusEditor.RedAlert
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5])).FirstOrDefault(),
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault(),
                     Trigger = tokens[7]
                 };
                 infantryGroup.Infantry[stoppingPos] = inf;
@@ -4401,8 +4408,7 @@ namespace MobiusEditor.RedAlert
             List<string> errors = new List<string>();
             int numStartPoints = Map.Waypoints.Count(w => w.Flags.HasFlag(WaypointFlag.PlayerStart) && w.Cell.HasValue
                 && Map.Metrics.GetLocation(w.Cell.Value, out Point pt) && Map.Bounds.Contains(pt));
-            int numBadPoints = Map.Waypoints.Count(w => w.Flags.HasFlag(WaypointFlag.PlayerStart) && w.Cell.HasValue
-                && Map.Metrics.GetLocation(w.Cell.Value, out Point pt) && !Map.Bounds.Contains(pt));
+            int numBadPoints = PlayerStartsOutsideBounds();
             if (Globals.EnforceObjectMaximums)
             {
                 int Kept(string section) => Map.UnknownEntries.Count(u => u.Section == section);
@@ -4451,7 +4457,7 @@ namespace MobiusEditor.RedAlert
                 {
                     errors.Add("Skirmish/Multiplayer maps need at least 2 waypoints for player starting locations.");
                 }
-                if (numBadPoints > 0)
+                if (numBadPoints > 0 && !IsCoopMission)
                 {
                     errors.Add("Skirmish/Multiplayer maps should not have player start waypoints placed outside the map bound.");
                 }
@@ -4478,6 +4484,12 @@ namespace MobiusEditor.RedAlert
             return null;
         }
 
+        /// <summary>A mod's co-op mission is a multiplayer map run by its triggers, which may use the player start waypoints for anything.</summary>
+        private bool IsCoopMission => extraSections?["Basic"]?.TryGetValue("IsCoopMode") is string coop && coop.Length > 0 && "YT1".Contains(char.ToUpperInvariant(coop[0]));
+
+        private int PlayerStartsOutsideBounds() => Map.Waypoints.Count(w => w.Flags.HasFlag(WaypointFlag.PlayerStart) && w.Cell.HasValue
+            && Map.Metrics.GetLocation(w.Cell.Value, out Point pt) && !Map.Bounds.Contains(pt));
+
         private string ValidateForWarnings()
         {
             List<string> errors = new List<string>();
@@ -4485,6 +4497,10 @@ namespace MobiusEditor.RedAlert
             if (this.GameInfo.MapNameIsEmpty(this.Map.BasicSection.Name))
             {
                 errors.Add("Map name is empty. If you continue, the filename will be filled in as map name.\n");
+            }
+            if (!Map.BasicSection.SoloMission && IsCoopMission && PlayerStartsOutsideBounds() > 0)
+            {
+                errors.Add("A player start waypoint of this co-op mission is outside the map bounds.");
             }
             UnitType[] antUnitTypes = Map.UnitTypes.Where(un => un.HasNoRules).ToArray();
             BuildingType[] antBuildingTypes = Map.BuildingTypes.Where(bl => bl.hasNoRules).ToArray();
@@ -4518,7 +4534,7 @@ namespace MobiusEditor.RedAlert
             if (checkUnitTypes != null && checkUnitTypes.Length > 0)
             {
                 // Resolve potential clones to their local equivalents.
-                UnitType[] testUnitTypes = this.Map.UnitTypes.Where(ut => checkUnitTypes.Any(ct => ct.ID == ut.ID)).ToArray();
+                UnitType[] testUnitTypes = this.Map.UnitTypes.Where(ut => checkUnitTypes.Any(ct => ct.ID == ut.ID && ct.GetType() == ut.GetType())).ToArray();
                 Dictionary<int, UnitType> testUnitsById = testUnitTypes.ToDictionary(ct => ct.ID);
                 // Find on map
                 List<UnitType> mapUsedUnits = Map.Technos.OfType<Unit>().Where(u => testUnitTypes.Contains(u.Occupier.Type)).Select(lb => lb.Occupier.Type).ToList();

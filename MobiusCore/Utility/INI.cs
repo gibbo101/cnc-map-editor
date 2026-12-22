@@ -452,6 +452,11 @@ namespace MobiusEditor.Utility
 
         public INISection this[string name] { get => Sections[name]; }
 
+        private readonly List<(string Section, string Key)> repeatedKeys = new List<(string Section, string Key)>();
+
+        /// <summary>Entries left unread because their section already had one by that name.</summary>
+        public IReadOnlyList<(string Section, string Key)> RepeatedKeys => repeatedKeys;
+
         public INI()
         {
             Sections = new INISectionCollection();
@@ -483,6 +488,13 @@ namespace MobiusEditor.Utility
                 {
                     if (INIHelpers.CommentRegex.Match(line).Success)
                     {
+                        continue;
+                    }
+                    // The game reads only the first of several entries with one name.
+                    Match entry = INIHelpers.KeyValueRegex.Match(line);
+                    if (entry.Success && currentSection.Contains(entry.Groups[1].Value))
+                    {
+                        repeatedKeys.Add((currentSection.Name, entry.Groups[1].Value));
                         continue;
                     }
                     currentSection.Parse(line);

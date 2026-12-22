@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using MobiusCli;
 using MobiusCore.Tests;
 using Xunit;
@@ -30,6 +31,28 @@ namespace MobiusCli.Tests
             Assert.True(code == 0, stderr + stdout);
             Assert.Contains("note: ", stdout);
             Assert.Contains("ok (2 note(s))", stdout);
+        }
+
+        [Fact]
+        public void AWarningIsANoteAndTheMapStillPasses()
+        {
+            string path = TestPaths.Output("cli-validate-warning.ini");
+            File.WriteAllLines(path, File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scm111ea.ini")).Select(l => l.StartsWith("Name=") ? "Name=<none>" : l));
+            (int code, string stdout, string stderr) = Run("validate", path, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir);
+            Assert.True(code == 0, stderr + stdout);
+            Assert.Contains("Map name is empty", stdout);
+        }
+
+        [Fact]
+        public void ATiberianDawnMapThatCannotBeSavedFailsValidation()
+        {
+            string dir = TestPaths.Output("cli-validate-td"), path = Path.Combine(dir, "SCMC0EA.INI");
+            Directory.CreateDirectory(dir);
+            File.WriteAllLines(path, File.ReadAllLines(TiberianDawnSessionTests.CommunityMap).Select(l => l.Trim() == "[Waypoints]" ? "[Unread]" : l));
+            File.Copy(Path.ChangeExtension(TiberianDawnSessionTests.CommunityMap, ".BIN"), Path.ChangeExtension(path, ".BIN"), true);
+            (int code, string stdout, string stderr) = Run("validate", path, "--game", TestPaths.GameDir);
+            Assert.True(code == 1, stderr + stdout);
+            Assert.Contains("blocking: ", stdout);
         }
 
         [Fact]
