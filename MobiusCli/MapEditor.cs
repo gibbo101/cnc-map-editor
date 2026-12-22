@@ -35,15 +35,15 @@ namespace MobiusCli
                 case "place": PlaceTemplate(Named(value, "a template")); return true;
                 case "erase": TemplateEdit.Erase(map.Templates, null, null, Cell(value).At, new Dictionary<int, Template>(), new Dictionary<int, Template>()); return true;
                 case "place-overlay": PlaceOverlay(Named(value, "an overlay")); return true;
-                case "erase-overlay": EraseOverlay(Cell(value).At); return true;
+                case "erase-overlay": EraseOverlay(Cell(value).At); ReportHidden(value); return true;
                 case "place-building": PlaceBuilding(ObjectSpec.Named(value)); return true;
                 case "place-unit": PlaceUnit(ObjectSpec.Named(value)); return true;
                 case "place-infantry": PlaceInfantry(ObjectSpec.Named(value)); return true;
                 case "place-terrain": PlaceTerrain(ObjectSpec.Named(value)); return true;
-                case "erase-building": ObjectEdit.RemoveBuilding(map, ObjectAt<Building>(map.Buildings, Cell(value).At, "building")); return true;
-                case "erase-unit": map.Technos.Remove(ObjectAt<Unit>(map.Technos, Cell(value).At, "unit")); return true;
-                case "erase-infantry": EraseInfantry(ObjectSpec.Cell(value)); return true;
-                case "erase-terrain": map.Technos.Remove(ObjectAt<Terrain>(map.Technos, Cell(value).At, "terrain")); return true;
+                case "erase-building": ObjectEdit.RemoveBuilding(map, ObjectAt<Building>(map.Buildings, Cell(value).At, "building")); ReportHidden(value); return true;
+                case "erase-unit": map.Technos.Remove(ObjectAt<Unit>(map.Technos, Cell(value).At, "unit")); ReportHidden(value); return true;
+                case "erase-infantry": EraseInfantry(ObjectSpec.Cell(value)); ReportHidden(value); return true;
+                case "erase-terrain": map.Technos.Remove(ObjectAt<Terrain>(map.Technos, Cell(value).At, "terrain")); ReportHidden(value); return true;
                 case "set-waypoint": SetWaypoint(Named(value, "a waypoint")); return true;
                 case "clear-waypoint": ClearWaypoint(value); return true;
                 default: return false;
@@ -160,6 +160,14 @@ namespace MobiusCli
             {
                 ObjectEdit.RemoveInfantry(map, group, i);
             }
+        }
+
+        /// <summary>An erased cell can still hold an entry the map can't show; the save keeps it, so it is reported.</summary>
+        private void ReportHidden(string value)
+        {
+            Point at = ObjectSpec.Cell(value).At;
+            if (!map.Metrics.GetCell(at, out int cell)) return;
+            foreach (UnknownEntry hidden in map.HiddenAt(cell)) output.WriteLine($"note: {hidden.TypeName} is still in the file at {Text(at)}, kept but not shown ({hidden.Reason})");
         }
 
         private void SetWaypoint(ObjectSpec spec)

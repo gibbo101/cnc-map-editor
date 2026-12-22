@@ -2377,6 +2377,9 @@ namespace MobiusEditor.Model
             CleanUpTriggers(newTriggers, renameActions, undoList, redoList, cellTriggerLocations);
         }
 
+        /// <summary>The entries placed on a cell that saving keeps although the map can't show them.</summary>
+        public IEnumerable<UnknownEntry> HiddenAt(int cell) => UnknownEntries.Where(u => u.Cell == cell);
+
         /// <summary>Replaces the kept entries with another version of them, as an edit or its undo does.</summary>
         public void SetUnknownEntries(IEnumerable<UnknownEntry> entries)
         {

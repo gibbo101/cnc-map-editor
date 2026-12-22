@@ -166,6 +166,8 @@ namespace MobiusCore.Tests
             string outPath = TestPaths.Output(Path.Combine("saves", mapName));
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             plugin.Save(outPath, FileType.INI);
+            string[] TreeCells(string path) => ReadIni(path)["TERRAIN"]?.Select(t => int.Parse(t.Key).ToString()).OrderBy(c => c).ToArray() ?? Array.Empty<string>();
+            Assert.Equal(TreeCells(mapPath), TreeCells(outPath));
             byte[] expected = WithTheMapsOwnScripts(WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), mapPath);
             byte[] actual = WithoutKeptTerrain(File.ReadAllBytes(outPath), plugin.Map, mapName);
             if (!expected.SequenceEqual(actual))

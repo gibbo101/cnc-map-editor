@@ -63,6 +63,18 @@ namespace MobiusEditor.Shell.Tests
         }
 
         [Fact]
+        public void TheStatusLineNamesWhatACellKeepsUnseen()
+        {
+            using (MapDocument doc = WithHunt())
+            {
+                Point tank = new Point(8040 % 128, 8040 / 128), infantry = new Point(8050 % 128, 8050 / 128);
+                Assert.EndsWith("not shown: 2TNK", doc.Describe(tank));
+                Assert.EndsWith("not shown: E2", doc.Describe(infantry));
+                Assert.DoesNotContain("not shown", doc.Describe(new Point(tank.X + 1, tank.Y)));
+            }
+        }
+
+        [Fact]
         public void RemovingATriggerClearsItFromKeptEntries()
         {
             using (MapDocument doc = WithHunt())
