@@ -21,13 +21,51 @@ dotnet run --project MobiusCli -- info <map> [--mod <dir>]...        # describe 
 dotnet run --project MobiusCli -- validate <map>                      # exit 0 when nothing would be lost (legacy conversions are notes)
 dotnet run --project MobiusCli -- render <map> out.png --scale 0.25 --bounds-only
 dotnet run --project MobiusCli -- save <map> <out>                    # never overwrites the input
-dotnet run --project MobiusCli -- edit <map> --out <path> [--place <tile>@<x>,<y>] [--erase <x>,<y>] [--place-overlay <name>@<x>,<y>]...
+dotnet run --project MobiusCli -- edit <map> --out <path> <operation>...  # place and remove tiles, overlays, objects and waypoints; see below
 dotnet run --project MobiusCli -- expand-mission <map> <spec.json> --out <path>   # scaffold triggers/teamtypes from a pattern spec
 dotnet run --project MobiusCli -- mods                                # installed mods (Mods root + Workshop cache)
 ```
 
 `--game <dir>` overrides Steam autodetection; `--game-type TD` for Tiberian Dawn (INI + BIN);
 `--mod <dir>` may repeat and is applied in order, last wins, like the game.
+
+`edit` applies its operations in the order given and writes the result to `--out`, never over the
+input. If any operation can't be done (an unknown name, a held cell, a cell outside the map), or the
+result breaks the game's rules for a map, it says why and writes nothing.
+
+| Operation | What it does |
+|---|---|
+| `--place <tile>@<x>,<y>`, `--erase <x>,<y>` | place a template, clear one cell |
+| `--place-overlay <name>@<x>,<y>`, `--erase-overlay <x>,<y>` | walls, resources and other overlay |
+| `--place-building <type>@<x>,<y>[:<properties>]`, `--erase-building <x>,<y>` | buildings |
+| `--place-unit <type>@<x>,<y>[:<properties>]`, `--erase-unit <x>,<y>` | vehicles and ships |
+| `--place-infantry <type>@<x>,<y>[:<properties>]`, `--erase-infantry <x>,<y>[:pos=<n>]` | one infantryman; erasing without `pos` clears the cell's infantry |
+| `--place-terrain <type>@<x>,<y>[:<properties>]`, `--erase-terrain <x>,<y>` | trees and rocks |
+| `--set-waypoint <n>@<x>,<y>`, `--clear-waypoint <n>` | `<n>` is the number in the map file, or `Home`, `Reinf`, `Special` (RA), `Flare` (TD) |
+
+Properties are `<name>=<value>`, separated by commas:
+
+| Property | For | Value | When not given |
+|---|---|---|---|
+| `house` | buildings, units, infantry | a house name, such as `USSR` | the map's first house (Spain in RA, GoodGuy in TD) |
+| `strength` | buildings, units, infantry | 1 to 256 | 256 (full) |
+| `facing` | units, infantry, buildings with a turret | 0 (north), 32, 64 (east)... in steps of 32 (16 for a building), or a name such as `SouthWest` | north |
+| `order` | units, infantry | an order such as `Hunt` or `"Area Guard"` | the type's own (`Guard`, `Harvest`...) |
+| `trigger` | buildings, units, infantry; terrain in TD | a trigger in the map that fits the object | none |
+| `pos` | infantry | 0 to 4, or `Center`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight` | the first free one |
+| `base` | buildings | place in the AI's rebuild order, from 0; later ones move down | not in the rebuild base |
+| `prebuilt` | buildings with a `base` | `no` for one that isn't there at the start; it takes no other property | `yes` |
+| `sellable`, `rebuild` | buildings, RA only | `yes` or `no` | `no` |
+
+```bash
+cncmap edit in.ini --out out.ini \
+  --place-building TSLA@40,48:house=USSR,base=0,sellable=yes \
+  --place-unit 2TNK@40,50:house=USSR,facing=64,order=Hunt \
+  --place-infantry E1@42,50:house=USSR,pos=TopLeft --set-waypoint 20@45,45
+```
+
+Aircraft can't be placed: the game doesn't support them on a map. An object may stand on a building,
+as some of the game's own maps have it; `edit` allows it and prints a warning.
 
 `expand-mission` reads a JSON spec (Newtonsoft, `//` comments allowed) holding a flat list of
 patterns:
