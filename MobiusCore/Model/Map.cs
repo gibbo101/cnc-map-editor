@@ -1369,6 +1369,9 @@ namespace MobiusEditor.Model
             return sb.ToString();
         }
 
+        /// <summary>How the editor shows the house a map calls houseName; a name that is no house of the map comes back as it is.</summary>
+        public string HouseLabel(string houseName) => HouseTypes.FirstOrDefault(h => h.Equals(houseName))?.Label ?? houseName;
+
         public HouseType GetBaseHouse(GameInfo gameInfo)
         {
             if (HouseNone != null)

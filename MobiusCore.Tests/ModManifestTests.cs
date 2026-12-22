@@ -145,6 +145,20 @@ namespace MobiusCore.Tests
         }
 
         [Fact]
+        public void AHouseNeedsADisplayNameOrAColour()
+        {
+            List<string> warnings = new List<string>();
+            ModManifest m = ModManifest.Parse(@"{ ""format"": 1, ""game_type"": ""RA"", ""houses"": [
+                { ""name"": ""GoodGuy"", ""display_name"": ""GDI"" },
+                { ""name"": ""USSR"", ""unit_color"": ""BAD"" },
+                { ""name"": ""Spain"" },
+                { ""name"": ""Greece"", ""display_name"": "" "" } ] }", "TF", warnings);
+            Assert.Equal(new[] { ("GoodGuy", "GDI"), ("USSR", null) }, m.Houses.Select(h => (h.Name, h.DisplayName)));
+            Assert.Equal(2, warnings.Count);
+            Assert.All(warnings, w => Assert.Contains("display_name", w));
+        }
+
+        [Fact]
         public void OmittedFieldsGetTheirDefaults()
         {
             List<string> warnings = new List<string>();

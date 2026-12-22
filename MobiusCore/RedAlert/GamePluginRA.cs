@@ -571,7 +571,7 @@ namespace MobiusEditor.RedAlert
 
         private readonly List<(HouseType Type, string Unit, string Building, ManifestHouse Mod)> modHouses = new List<(HouseType, string, string, ManifestHouse)>();
 
-        /// <summary>The houses with each one a loaded mod repaints replaced by this plugin's own copy; the first mod to name a house wins.</summary>
+        /// <summary>The houses with each one a loaded mod names or repaints replaced by this plugin's own copy; the first mod to name a house wins.</summary>
         private IEnumerable<HouseType> ModHouses(IEnumerable<HouseType> stock)
         {
             List<ManifestHouse> declared = RaManifests().SelectMany(m => m.Houses).ToList();
@@ -580,11 +580,18 @@ namespace MobiusEditor.RedAlert
             {
                 ManifestHouse mod = declared.FirstOrDefault(h => house.Equals(h.Name));
                 HouseType own = mod == null ? house : house.Clone();
-                if (mod != null) modHouses.Add((own, house.UnitTeamColor, house.BuildingTeamColor, mod));
+                if (mod != null)
+                {
+                    own.ModName = mod.DisplayName;
+                    modHouses.Add((own, house.UnitTeamColor, house.BuildingTeamColor, mod));
+                }
                 houses.Add(own);
             }
             return houses;
         }
+
+        /// <summary>The map's own house that the obsolete Italy loads as.</summary>
+        private HouseType ItalysHouse => Map.HouseTypes.First(h => h.Equals(HouseTypes.Ukraine));
 
         private string modHouseFileName = "";
 
@@ -1811,7 +1818,7 @@ namespace MobiusEditor.RedAlert
                     HouseType defHouse;
                     if ("ITALY".Equals(tokens[0], StringComparison.OrdinalIgnoreCase))
                     {
-                        defHouse = HouseTypes.Ukraine;
+                        defHouse = ItalysHouse;
                         errors.Add(String.Format("Unit '{0}' on cell {1} has obsolete house '{2}'; substituting with '{3}'.", newUnit.Type.Name, cell, tokens[0], defHouse.Name));
                     }
                     else
@@ -1978,7 +1985,7 @@ namespace MobiusEditor.RedAlert
                     HouseType defHouse;
                     if ("ITALY".Equals(tokens[0], StringComparison.OrdinalIgnoreCase))
                     {
-                        defHouse = HouseTypes.Ukraine;
+                        defHouse = ItalysHouse;
                         errors.Add(String.Format("Aircraft '{0}' on cell {1} has obsolete house '{2}'; substituting with '{3}'.", newAir.Type.Name, cell, tokens[0], defHouse.Name));
                     }
                     else
@@ -2114,7 +2121,7 @@ namespace MobiusEditor.RedAlert
                     HouseType defHouse;
                     if ("ITALY".Equals(tokens[0], StringComparison.OrdinalIgnoreCase))
                     {
-                        defHouse = HouseTypes.Ukraine;
+                        defHouse = ItalysHouse;
                         errors.Add(String.Format("Ship '{0}' on cell {1} has obsolete house '{2}'; substituting with '{3}'.", newShip.Type.Name, cell, tokens[0], defHouse.Name));
                     }
                     else
@@ -2338,7 +2345,7 @@ namespace MobiusEditor.RedAlert
                     HouseType defHouse;
                     if ("ITALY".Equals(tokens[0], StringComparison.OrdinalIgnoreCase))
                     {
-                        defHouse = HouseTypes.Ukraine;
+                        defHouse = ItalysHouse;
                         errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} has obsolete house '{3}'; substituting with '{4}'.", inf.Type.Name, cell, stoppingPos, tokens[0], defHouse.Name));
                     }
                     else
@@ -2461,7 +2468,7 @@ namespace MobiusEditor.RedAlert
                     HouseType defHouse;
                     if ("ITALY".Equals(tokens[0], StringComparison.OrdinalIgnoreCase))
                     {
-                        defHouse = HouseTypes.Ukraine;
+                        defHouse = ItalysHouse;
                         errors.Add(String.Format("Structure '{0}' on cell {1} has obsolete house '{2}'; substituting with '{3}'.",
                             buildingType.Name, cell, tokens[0], defHouse.Name));
                     }
@@ -2523,7 +2530,7 @@ namespace MobiusEditor.RedAlert
                     }
                     else if ("ITALY".Equals(basePlayerStr, StringComparison.OrdinalIgnoreCase))
                     {
-                        basePlayer = HouseTypes.Ukraine;
+                        basePlayer = ItalysHouse;
                         errors.Add(String.Format("Base section has obsolete house '{0}'; substituting with '{1}'.", basePlayerStr, basePlayer.Name));
                     }
                 }
@@ -2959,7 +2966,7 @@ namespace MobiusEditor.RedAlert
                 House gameHouse = (House)house;
                 ParseHouseSection(ini, gameHouse, gameHouse.Type.Name, correctedEdges, defaultEdge, errors, ref modified);
             }
-            House ukr = Map.Houses.Where(h => h.Type == HouseTypes.Ukraine).FirstOrDefault() as House;
+            House ukr = Map.Houses.Where(h => h.Type == ItalysHouse).FirstOrDefault() as House;
             const string italySectionName = "ITALY";
             if (ukr != null && !ukr.Enabled && ini.Sections.Contains(italySectionName))
             {
@@ -5479,7 +5486,7 @@ namespace MobiusEditor.RedAlert
                 act1 = withLineBreaks ? (act1 + "\n  → " + act2) : (act1 + " + " + act2);
             }
             string evtControl = String.Format(evtControlFormat, evt1, evt2, act1, act2);
-            return String.Format(trigFormat, trigger.House, persistence, evtControl, trigger.Name);
+            return String.Format(trigFormat, Map.HouseLabel(trigger.House), persistence, evtControl, trigger.Name);
         }
 
         private string GetEventString(TriggerEvent evt)
@@ -5502,7 +5509,7 @@ namespace MobiusEditor.RedAlert
                 case EventTypes.TEVENT_UNITS_DESTROYED:
                 case EventTypes.TEVENT_ALL_DESTROYED:
                     Model.House house = Map.Houses.FirstOrDefault(h => h.Type.ID == evt.Data);
-                    eventArg = house?.Type?.Name ?? House.None;
+                    eventArg = house?.Type?.Label ?? House.None;
                     break;
                 case EventTypes.TEVENT_BUILDING_EXISTS:
                 case EventTypes.TEVENT_BUILD:
@@ -5551,7 +5558,7 @@ namespace MobiusEditor.RedAlert
                 case ActionTypes.TACTION_AUTOCREATE:
                 case ActionTypes.TACTION_ALL_HUNT:
                     Model.House house = Map.Houses.FirstOrDefault(h => h.Type.ID == act.Data);
-                    actionArg = house?.Type?.Name ?? House.None;
+                    actionArg = house?.Type?.Label ?? House.None;
                     break;
                 case ActionTypes.TACTION_FORCE_TRIGGER:
                 case ActionTypes.TACTION_DESTROY_TRIGGER:

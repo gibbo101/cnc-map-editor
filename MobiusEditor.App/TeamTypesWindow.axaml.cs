@@ -20,6 +20,7 @@ namespace MobiusEditor.App
     {
         private readonly MapDocument document;
         private readonly MapDocument.TeamTypeEditSession session;
+        private readonly HousePicker houses;
         private bool committed;
         private bool updating;
         private List<ITechnoType> classTypes = new List<ITechnoType>();
@@ -42,7 +43,8 @@ namespace MobiusEditor.App
             this.document = document;
             session = document.BeginTeamTypeEdit();
             Map map = document.Map;
-            HouseCombo.ItemsSource = map.HouseTypes.Select(h => h.Name).ToList();
+            houses = new HousePicker(map.HouseTypes);
+            HouseCombo.ItemsSource = houses.Labels;
             TriggerCombo.ItemsSource = Trigger.None.Yield().Concat(map.Triggers.Select(t => t.Name).OrderBy(n => n, new ExplorerComparer())).ToList();
             classTypes = map.TeamTechnoTypes.ToList();
             ClassTypeCombo.ItemsSource = classTypes.Select(t => t.Name).ToList();
@@ -54,7 +56,7 @@ namespace MobiusEditor.App
             RemoveButton.Click += (s, e) => RemoveTeam();
             RenameButton.Click += (s, e) => RenameTeam();
             TeamList.SelectionChanged += (s, e) => { if (!updating) RefreshDetail(); };
-            HouseCombo.SelectionChanged += (s, e) => { if (Ready()) Selected.House = document.Map.HouseTypes.First(h => h.Name == (string)HouseCombo.SelectedItem); };
+            HouseCombo.SelectionChanged += (s, e) => { if (Ready() && houses.At(HouseCombo.SelectedIndex) is HouseType house) Selected.House = house; };
             TriggerCombo.SelectionChanged += (s, e) => { if (Ready() && TriggerCombo.SelectedItem is string trig) Selected.Trigger = trig; };
             PriorityNud.ValueChanged += (s, e) => { if (Ready()) Selected.RecruitPriority = (int)(PriorityNud.Value ?? 0); };
             InitNumNud.ValueChanged += (s, e) => { if (Ready()) Selected.InitNum = (byte)(InitNumNud.Value ?? 0); };
@@ -235,8 +237,7 @@ namespace MobiusEditor.App
             if (t == null) return;
             updating = true;
             RenameBox.Text = t.Name;
-            List<string> houses = (List<string>)HouseCombo.ItemsSource;
-            HouseCombo.SelectedIndex = Math.Max(0, houses.FindIndex(h => h.Equals(t.House?.Name, StringComparison.OrdinalIgnoreCase)));
+            HouseCombo.SelectedIndex = Math.Max(0, houses.IndexOf(t.House?.Name));
             List<string> triggerNames = (List<string>)TriggerCombo.ItemsSource;
             int trigIndex = triggerNames.FindIndex(n => n.Equals(t.Trigger ?? Trigger.None, StringComparison.OrdinalIgnoreCase));
             TriggerCombo.SelectedIndex = Math.Max(0, trigIndex);

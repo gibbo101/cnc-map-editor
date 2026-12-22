@@ -141,11 +141,13 @@ namespace MobiusEditor.Headless
         public string SpawnerTerrain { get; set; }
     }
 
-    /// <summary>A house the mod's DLL repaints: team colour names from the mod's CNCRATEAMCOLORS.XML, applied only
-    /// on maps whose file name starts with FilePrefix when one is given, and only on single-player maps when SoloOnly.</summary>
+    /// <summary>A house the mod names or repaints. FilePrefix and SoloOnly limit the colours (names from the mod's
+    /// CNCRATEAMCOLORS.XML) to maps whose file name starts so and to single-player maps, never the display name.</summary>
     public sealed class ManifestHouse
     {
         public string Name { get; set; }
+        /// <summary>What authors call the house; null = only its internal name.</summary>
+        public string DisplayName { get; set; }
         public string UnitColor { get; set; }
         public string BuildingColor { get; set; }
         public string FilePrefix { get; set; }
@@ -362,12 +364,16 @@ namespace MobiusEditor.Headless
             ManifestHouse house = new ManifestHouse
             {
                 Name = Required<string>(o, "name"),
+                DisplayName = string.IsNullOrWhiteSpace((string)o["display_name"]) ? null : ((string)o["display_name"]).Trim(),
                 UnitColor = (string)o["unit_color"],
                 BuildingColor = (string)o["building_color"],
                 FilePrefix = (string)o["file_prefix"],
                 SoloOnly = (bool?)o["solo_only"] ?? false,
             };
-            if (house.UnitColor == null && house.BuildingColor == null) throw new ArgumentException("a house needs a unit_color, a building_color or both");
+            if (house.DisplayName == null && house.UnitColor == null && house.BuildingColor == null)
+            {
+                throw new ArgumentException("a house needs a display_name, a unit_color or a building_color");
+            }
             return house;
         }
 

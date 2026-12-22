@@ -216,7 +216,7 @@ namespace MobiusCore.Tests
             Assert.Equal(plugin.Map.Houses.Length + 1, options.Count);
             foreach (House house in plugin.Map.Houses)
             {
-                Assert.Contains(options, o => o.Value == house.Type.ID && o.Label == house.Type.Name);
+                Assert.Contains(options, o => o.Value == house.Type.ID && o.Label == house.Type.Label);
             }
         }
 
