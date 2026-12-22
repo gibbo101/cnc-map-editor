@@ -255,10 +255,18 @@ and RA's own). The campaigns session owns TF's repo and its `campaigns` worktree
 never edit there. A peer's relayed "Luke approved" is not Luke's approval.
 
 **Done:**
-- A save changes nothing the map's author wrote. RA (f4ce974) and TD (td-lossless) keep trigger and
+- A mission plays the same after a save. RA (f4ce974) and TD (td-lossless) keep trigger and
   team order, switched-off second actions, orders and trigger links the editor wouldn't offer, and
   objects that overlap others. Houses gain no limits. Kept entries follow trigger renames, rebuild
   order and undo (914124a). Erasing over a kept object says it is still there (status line, CLI).
+  Orders are read whatever their case, a team's jump past its last order (which ends it) stays, and
+  a name used twice in a section means its first entry, as in the game. A co-op mission
+  (`IsCoopMode=yes`) with a player start outside the bounds saves with a warning. A unit whose
+  orders are `None` keeps them: the game leaves it idle.
+- A tile whose template has no such icon is kept in the file and not shown (RA format). The game
+  reads it as another icon of the template (`Land_Type` wraps the number), often rock or river, so
+  clearing it opened ground in DUST106, TFBA3021, TFTN514 and SCU06.
+- `cncmap validate` prints the plugin's warnings as notes and fails on whatever blocks a save.
 - The Mono editor does change these things, so `SaveRoundTripTests.WithTheMapsOwnScripts` undoes
   them in its saves before comparing bytes.
 - `cncmap edit` places and erases buildings, units, infantry, terrain and waypoints (README has the
@@ -272,31 +280,16 @@ never edit there. A peer's relayed "Luke approved" is not Luke's approval.
 **Not verified:** nothing was played. How the game treats order, second actions and loops was read
 from EA's source. The dialogs were only run headless.
 
-**Stopped part-way (PC shut down). Pick up here, before anything else:**
-- `main` has all the merges but isn't pushed. On the merged code only these passed: App tests (42),
-  core parts c1 (83) and o2 (70). Still to run: `full.sh` parts g1, g3, c2, o1, o3, o4, o5.
-- Branch `hidden-objects` (worktree `/mnt/linux-data/worktrees/cnc-map-editor/hidden-objects`) builds
-  but no test has run: SharedReadTests, KeptEntryTests, EditObjectsCommandTests, all round trips.
-  Then merge it. The erase message described above comes with it.
-- Then rebuild `rtall` on the merged core, round-trip the campaign maps (copy them afresh, six have
-  changed: TFTG424-426, TFTN523-525) and the 82 EA missions, compare with `trig.py`, tell the
-  campaigns session its maps are safe to save and send it
-  `~/Desktop/Tiberian Factions/campaigns/house-names-manifest.patch`, and push `main`.
-- The scripts are in `artifacts/session-tools-2026-12-22/` (gitignored); they name a `/tmp`
-  scratchpad that is gone, so set their paths first. `red-check` and the merged branches'
-  worktrees can then be removed.
-
 **Open, in order:**
-1. Answer the campaigns session. Three of its co-op maps (TFBA3018, TFBA3019, TFBA3040) can't be
-   saved here: they aren't solo missions, and waypoints 0-7, which the check takes for player starts,
-   include one outside the map bounds. Decide whether that should only warn.
+1. Answer the campaigns session.
 2. Its manifest needs the house names patch (sent as a file). Whether Germany and France show as
    TS GDI and TS Nod is Luke's call.
-3. Small TD leftovers: no warning when a trigger names an unknown team (the check reads `tokens[4]`
-   instead of `team`); Sole Survivor's Save passes `forSole` to Validate as `forWarnings`; the
-   `DisableAirUnits` setting drops `[Aircraft]`; the GUI offers no trigger for TD terrain.
+3. Small TD leftovers: Sole Survivor's Save passes `forSole` to Validate as `forWarnings`; the
+   `DisableAirUnits` setting drops `[Aircraft]`; the GUI offers no trigger for TD terrain;
+   TD-format maps still have tiles without an icon cleared.
 4. Known Mobius behaviours left as they are: facings snapped to 8 directions, smudge renames,
-   dangling triggers dropped, tiles a template doesn't have cleared.
+   dangling triggers dropped, a duplicate rebuild-list entry dropped, BRIDGE2 icon 4 turned into
+   BRIDGE2X icon 9 (one cell in DUST106, TFBA3021 and SCU06).
 5. Waiting on Luke: CLAUDE.md notes (Mono for the fork, footprint drift in BuildingTypesTF.cs, the
    new TF pack) and a Field Manual entry for the Zone_Span lesson.
 
