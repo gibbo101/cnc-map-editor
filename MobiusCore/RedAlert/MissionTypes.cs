@@ -18,6 +18,7 @@ namespace MobiusEditor.RedAlert
 {
     public static class MissionTypes
     {
+        public const string MISSION_NONE = "None";
         public const string MISSION_SLEEP = "Sleep";
         public const string MISSION_ATTACK = "Attack";
         public const string MISSION_MOVE = "Move";
@@ -73,6 +74,8 @@ namespace MobiusEditor.RedAlert
 
         private static readonly string[] UnassignableTypes = new string[]
         {
+            // An object written without orders stands idle.
+            MISSION_NONE,
             // Nyerguds upgrade: Removed irrelevant types for preplaced units.
             // Note that TeamTypes use a separate list, defined in the TeamMissionTypes class.
             //MISSION_SLEEP,

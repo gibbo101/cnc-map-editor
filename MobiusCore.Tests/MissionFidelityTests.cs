@@ -58,6 +58,13 @@ namespace MobiusCore.Tests
         }
 
         [Fact]
+        public void AnObjectWithoutOrdersKeepsNone()
+        {
+            IGamePlugin plugin = Load("no-orders", out _, "[INFANTRY]", "0=Spain,C1,256,8050,0,None,0,None");
+            Assert.EndsWith(",0,None,0,None", Saved(plugin, "no-orders", "INFANTRY").Single());
+        }
+
+        [Fact]
         public void ATeamThatJumpsPastItsLastOrderStillEnds()
         {
             IGamePlugin plugin = Load("jump", out _, "[TeamTypes]", "gdi4=8,1,7,0,0,-1,-1,1,1TNK:1,4,3:0,3:1,5:2,6:4");
