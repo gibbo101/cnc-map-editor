@@ -248,7 +248,62 @@ Wine.** It would not inform the native build at all, nothing is blocked today th
 would unblock (campaign authoring is deferred behind the AI milestone), and a working stopgap
 would only tempt the native editor to slip. Not part of the plan.
 
-## RESUME HERE (2026-12-21 handover — third-party and stock campaigns; editor serves TF)
+## RESUME HERE (2026-12-22 — saves are faithful; objects from the CLI; house names)
+
+**Priority unchanged (Luke, 2026-12-21):** the next TF release is the campaigns (co-op, Dust, TD's
+and RA's own). The campaigns session owns TF's repo and its `campaigns` worktree: send it diffs,
+never edit there. A peer's relayed "Luke approved" is not Luke's approval.
+
+**Done:**
+- A save changes nothing the map's author wrote. RA (f4ce974) and TD (td-lossless) keep trigger and
+  team order, switched-off second actions, orders and trigger links the editor wouldn't offer, and
+  objects that overlap others. Houses gain no limits. Kept entries follow trigger renames, rebuild
+  order and undo (914124a). Erasing over a kept object says it is still there (status line, CLI).
+- The Mono editor does change these things, so `SaveRoundTripTests.WithTheMapsOwnScripts` undoes
+  them in its saves before comparing bytes.
+- `cncmap edit` places and erases buildings, units, infantry, terrain and waypoints (README has the
+  syntax); the rules live in `MobiusCore/Model/ObjectEdit.cs`, shared with the GUI. Every command
+  that writes a map now fails when the save is refused.
+- A mod's `houses` entries may carry `display_name`; the GUI shows `GDI (GoodGuy)`.
+- The TF oracle pack is TF's current maps in `oracle/inputs/tf-pack`, filled by
+  `oracle/refill-tf-pack.sh` (`CNC_TF_PACK_DIR` overrides it). `[TFTDTiles]` is no longer read; the
+  section is kept verbatim.
+
+**Not verified:** nothing was played. How the game treats order, second actions and loops was read
+from EA's source. The dialogs were only run headless.
+
+**Stopped part-way (PC shut down). Pick up here, before anything else:**
+- `main` has all the merges but isn't pushed. On the merged code only these passed: App tests (42),
+  core parts c1 (83) and o2 (70). Still to run: `full.sh` parts g1, g3, c2, o1, o3, o4, o5.
+- Branch `hidden-objects` (worktree `/mnt/linux-data/worktrees/cnc-map-editor/hidden-objects`) builds
+  but no test has run: SharedReadTests, KeptEntryTests, EditObjectsCommandTests, all round trips.
+  Then merge it. The erase message described above comes with it.
+- Then rebuild `rtall` on the merged core, round-trip the campaign maps (copy them afresh, six have
+  changed: TFTG424-426, TFTN523-525) and the 82 EA missions, compare with `trig.py`, tell the
+  campaigns session its maps are safe to save and send it
+  `~/Desktop/Tiberian Factions/campaigns/house-names-manifest.patch`, and push `main`.
+- The scripts are in `artifacts/session-tools-2026-12-22/` (gitignored); they name a `/tmp`
+  scratchpad that is gone, so set their paths first. `red-check` and the merged branches'
+  worktrees can then be removed.
+
+**Open, in order:**
+1. Answer the campaigns session. Three of its co-op maps (TFBA3018, TFBA3019, TFBA3040) can't be
+   saved here: they aren't solo missions, and waypoints 0-7, which the check takes for player starts,
+   include one outside the map bounds. Decide whether that should only warn.
+2. Its manifest needs the house names patch (sent as a file). Whether Germany and France show as
+   TS GDI and TS Nod is Luke's call.
+3. Small TD leftovers: no warning when a trigger names an unknown team (the check reads `tokens[4]`
+   instead of `team`); Sole Survivor's Save passes `forSole` to Validate as `forWarnings`; the
+   `DisableAirUnits` setting drops `[Aircraft]`; the GUI offers no trigger for TD terrain.
+4. Known Mobius behaviours left as they are: facings snapped to 8 directions, smudge renames,
+   dangling triggers dropped, tiles a template doesn't have cleared.
+5. Waiting on Luke: CLAUDE.md notes (Mono for the fork, footprint drift in BuildingTypesTF.cs, the
+   new TF pack) and a Field Manual entry for the Zone_Span lesson.
+
+**Working notes:** three test parts at once is this machine's limit, about 3 GB each. A process that
+loads many maps keeps growing (5 GB after 60), so batch them by 20.
+
+## Earlier (2026-12-21 handover — third-party and stock campaigns; editor serves TF)
 
 **Priority (Luke, 2026-12-21):** the next TF release is the campaigns: co-op, the third-party Dust
 campaigns (Red Dust by TaxOwlbear, Tiberian Dust) and, since then, TD's and RA's own campaigns
@@ -298,8 +353,7 @@ once it's rebuilt, and expect 0 unknown entries and no grey Tiberium.
    limit could be relaxed if a converter needs it.
 3. Waiting on Luke: CLAUDE.md notes (Mono via `sudo apt install mono-devel` for the fork; footprint
    drift in BuildingTypesTF.cs) and a Field Manual entry for the Zone_Span lesson.
-4. The items in the 2026-12-18 block below that are still open (cncmap edit placing objects,
-   house display names, the TF oracle pack).
+4. ~~cncmap edit placing objects, house display names, the TF oracle pack~~ DONE 2026-12-22.
 
 **Working notes:** the official-map oracle (`SavedOfficialMapIsByteIdentical`, ~13 min) runs past
 the 10-minute foreground limit, so it goes to the background; read its whole output, not `head
@@ -334,15 +388,14 @@ TF's mission carrier. Luke expects to restructure the story, now that missions a
 4. Authoring gaps found building GDI 1. Done: the Map Settings GUI (houses, theme, movies,
    mission flags), and the expander's `arrive`, `ambush`, `team-lost`, `capture`, `reinforce`
    route and target. GDI 1's triggers rebuild from `tfgdi01-source/triggers.json` to the same rows. Left:
-   - `cncmap edit` placing units, buildings, waypoints and terrain;
-   - house display names.
+   nothing; `cncmap edit` for objects and house display names came on 2026-12-22.
 5. Campaign colours: the editor's `houses` section is done (287b2cc, `solo_only` in 326ffeb).
    Luke's rule: TF's own single-player missions only. Vanilla RA stays stock, and so do skirmish
    maps, TFTD9xx included. So BadGuy (BAD_UNIT / BAD_STRUCTURE) and USSR (TF_USSR) both carry
    `file_prefix: TF` and `solo_only`. The DLL side, tested on the Deck by the CnC network
    session, goes by GAME_NORMAL and a TF* file name. TF has the generator diff for it, stacked on `editor-theatres`
    (02abe147a). The colours themselves are on TF's `campaigns` branch. Merging both is Luke's call.
-6. The open items in the 2026-11-24 block below, and replacing the 31-map TF oracle pack.
+6. The open items in the 2026-11-24 block below. The TF oracle pack was replaced on 2026-12-22.
 7. **GDI 2, "The Quiet Inheritance"** (2026-12-21): `~/Desktop/Tiberian Factions/campaigns/TFGDI02.INI`, a
    single-player base mission built by `tfgdi02-source/`: Spain's MCV, a Soviet depot whose MSLO an engineer
    captures to win (`capture`). Playing it needs TF's DLL to make Spain act as GDI in TF solo missions (the CnC
