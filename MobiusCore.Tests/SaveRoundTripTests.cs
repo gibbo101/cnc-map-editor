@@ -13,8 +13,8 @@ namespace MobiusCore.Tests
 {
     /// <summary>
     /// Loading and saving a map must produce exactly what the mono-hosted editor produces
-    /// (oracle/saves, from oracle/regen.sh). Covers the INI writer, LCW/UUBlock packing,
-    /// [MapPack]/[OverlayPack] and the mod's [TFTDTiles] layer.
+    /// (oracle/saves, from oracle/regen.sh). Covers the INI writer, LCW/UUBlock packing and
+    /// [MapPack]/[OverlayPack], on official maps and on a mod's maps with its own objects and overlay.
     /// </summary>
     [Trait("Category", "Oracle")]
     public class SaveRoundTripTests
@@ -24,9 +24,9 @@ namespace MobiusCore.Tests
 
         public static IEnumerable<object[]> CustomMaps()
         {
-            string dir = TestPaths.TfMaps;
+            string dir = TestPaths.TfRaTheatreMaps;
             if (!Directory.Exists(dir)) yield break;
-            foreach (string f in Directory.GetFiles(dir, "*.MPR").OrderBy(f => f)) yield return new object[] { Path.GetFileName(f) };
+            foreach (string f in Directory.GetFiles(dir, "*.ini").OrderBy(f => f)) yield return new object[] { Path.GetFileName(f) };
         }
 
         public static IEnumerable<object[]> OfficialMaps()
@@ -47,7 +47,7 @@ namespace MobiusCore.Tests
         [MemberData(nameof(CustomMaps))]
         public void SavedMapIsByteIdenticalToTheMonoEditorsSave(string mapName)
         {
-            RoundTrip(Path.Combine(TestPaths.TfMaps, mapName), TestPaths.Oracle(Path.Combine("saves", mapName)), mapName);
+            RoundTrip(Path.Combine(TestPaths.TfRaTheatreMaps, mapName), TestPaths.Oracle(Path.Combine("saves", mapName)), mapName);
         }
 
         /// <summary>Lines where this editor deliberately writes what the game reads instead of what the fork writes; a null line is left out.</summary>
@@ -136,40 +136,11 @@ namespace MobiusCore.Tests
             return System.Text.Encoding.Latin1.GetBytes(string.Join("\r\n", order.SelectMany(l => l)));
         }
 
-        // The Mono editor drops overlays that lie under a structure; ours keeps them as the map had them.
-        private static readonly HashSet<string> OverlaysUnderStructures = new HashSet<string>
-        {
-            "UGC_F1BE000000000002_0000000000000002_MAPDATA.MPR",
-            "UGC_F1BE000000000012_0000000000000012_MAPDATA.MPR",
-        };
-
-        private static byte[] Overlay(INI ini)
-        {
-            bool modified = false;
-            return INITools.DecompressLCWSection(ini["OverlayPack"], new CellMetrics(128, 128), 1, new List<string>(), ref modified);
-        }
-
         private static INI ReadIni(string path)
         {
             INI ini = new INI();
             ini.Parse(File.ReadAllText(path));
             return ini;
-        }
-
-        private static void AssertSameButForKeptOverlays(string mapPath, byte[] expected, string outPath)
-        {
-            INI input = ReadIni(mapPath), oracle = new INI(), saved = ReadIni(outPath);
-            oracle.Parse(System.Text.Encoding.Latin1.GetString(expected));
-            byte[] had = Overlay(input), dropped = Overlay(oracle), kept = Overlay(saved);
-            int[] differing = Enumerable.Range(0, kept.Length).Where(i => kept[i] != dropped[i]).ToArray();
-            Assert.NotEmpty(differing);
-            Assert.All(differing, i => { Assert.Equal(0xFF, dropped[i]); Assert.Equal(had[i], kept[i]); });
-            foreach (INI ini in new[] { oracle, saved })
-            {
-                ini.Sections.Remove("OverlayPack");
-                ini.Sections.Remove("Digest");
-            }
-            Assert.Equal(oracle.ToString(), saved.ToString());
         }
 
         /// <summary>The Mono editor drops trees that overlap something; ours writes each back once, as the map had it.</summary>
@@ -196,11 +167,6 @@ namespace MobiusCore.Tests
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             plugin.Save(outPath, FileType.INI);
             byte[] expected = WithTheMapsOwnScripts(WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), mapPath);
-            if (OverlaysUnderStructures.Contains(mapName))
-            {
-                AssertSameButForKeptOverlays(mapPath, expected, outPath);
-                return;
-            }
             byte[] actual = WithoutKeptTerrain(File.ReadAllBytes(outPath), plugin.Map, mapName);
             if (!expected.SequenceEqual(actual))
             {

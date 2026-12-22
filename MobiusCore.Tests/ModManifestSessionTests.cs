@@ -21,7 +21,7 @@ namespace MobiusCore.Tests
             EditorSession ra = EditorHost.Shared;
             // Constructed after the RA session; ships no manifests of its own.
             EditorHost.SharedFor(GameType.TiberianDawn);
-            string map = Directory.EnumerateFiles(TestPaths.TfMaps, "*.MPR").OrderBy(f => f).First();
+            string map = Directory.EnumerateFiles(TestPaths.TfRaTheatreMaps, "*.ini").OrderBy(f => f).First();
             IGamePlugin plugin = ra.Load(map, out _);
             Assert.Empty(plugin.Map.UnknownEntries);
         }

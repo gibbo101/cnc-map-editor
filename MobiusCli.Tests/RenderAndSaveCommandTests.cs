@@ -3,6 +3,9 @@ using System.IO;
 using System.Linq;
 using MobiusCli;
 using MobiusCore.Tests;
+using MobiusEditor.Headless;
+using MobiusEditor.Interface;
+using MobiusEditor.Model;
 using Xunit;
 
 namespace MobiusCli.Tests
@@ -36,19 +39,21 @@ namespace MobiusCli.Tests
         }
 
         [Fact]
-        public void SaveReproducesTheMonoEditorsOutput()
+        public void SaveWritesWhatTheEditorWrites()
         {
-            string name = "UGC_F1BE000000000006_0000000000000006_MAPDATA.MPR";
-            string outPath = TestPaths.Output("cli-" + name);
-            (int code, string _, string stderr) = Run("save", Path.Combine(TestPaths.TfMaps, name), outPath, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir);
+            string name = "scmk2ea.ini";
+            string map = Path.Combine(TestPaths.TfRaTheatreMaps, name), outPath = TestPaths.Output("cli-" + name), editorPath = TestPaths.Output("cli-editor-" + name);
+            EditorSession session = new EditorSession(TestPaths.GameDir, GameType.RedAlert, new[] { TestPaths.ModDir });
+            session.Load(map, out _).Save(editorPath, FileType.INI);
+            (int code, string _, string stderr) = Run("save", map, outPath, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir);
             Assert.True(code == 0, stderr);
-            Assert.True(File.ReadAllBytes(outPath).SequenceEqual(File.ReadAllBytes(TestPaths.Oracle(Path.Combine("saves", name)))));
+            Assert.True(File.ReadAllBytes(outPath).SequenceEqual(File.ReadAllBytes(editorPath)));
         }
 
         [Fact]
         public void SaveRefusesToOverwriteTheInput()
         {
-            string map = Path.Combine(TestPaths.TfMaps, "UGC_F1BE000000000006_0000000000000006_MAPDATA.MPR");
+            string map = Path.Combine(TestPaths.TfRaTheatreMaps, "scmk2ea.ini");
             (int code, string _, string stderr) = Run("save", map, map, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir);
             Assert.NotEqual(0, code);
             Assert.Contains("refusing", stderr);
