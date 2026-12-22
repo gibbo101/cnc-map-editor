@@ -283,7 +283,8 @@ from EA's source. The dialogs were only run headless.
 **Open, in order:**
 1. The campaigns session knows saves are safe from 99f3a37 on. Answer what it asks next.
 2. House names: Luke approved the patch on 2026-12-22 (Germany = TS GDI, France = TS Nod) and the
-   campaigns session was told to apply it. Check the editor reads them from the new manifest.
+   campaigns session applied it (uncommitted there). Checked: labels read "TS GDI (Germany)" and saves
+   are unchanged. The mod's build/ gets the new manifest with its next package.
 3. Small TD leftovers: Sole Survivor's Save passes `forSole` to Validate as `forWarnings`; the
    `DisableAirUnits` setting drops `[Aircraft]`; the GUI offers no trigger for TD terrain;
    TD-format maps still have tiles without an icon cleared.
