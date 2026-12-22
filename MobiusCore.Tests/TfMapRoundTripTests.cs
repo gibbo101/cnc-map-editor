@@ -105,17 +105,16 @@ namespace MobiusCore.Tests
             INI input = Read(path), saved = Read(outPath);
 
             Assert.NotNull(plugin.Map.Theater.ModSource);
-            // Known trees that overlap something are kept in the file as they were written.
-            Assert.All(plugin.Map.UnknownEntries, u => Assert.True(u.IsKnownContent && u.Section == "TERRAIN", u.ToString()));
-            HashSet<string> keptTrees = plugin.Map.UnknownEntries.Select(u => u.Key).ToHashSet();
-
-            // A cell naming a part its template leaves out has nothing to show, and saves as clear.
+            // Known trees that overlap something, and cells naming a part their template leaves out, are kept as they were written.
+            Assert.All(plugin.Map.UnknownEntries, u => Assert.True(u.IsKnownContent && u.Section is ("TERRAIN" or "MapPack"), u.ToString()));
+            HashSet<string> keptTrees = plugin.Map.UnknownEntries.Where(u => u.Section == "TERRAIN").Select(u => u.Key).ToHashSet();
             HashSet<(int, int)> outside = IconsOutsideTheShape();
-            (int Type, int Icon)[] had = Templates(input), kept = Templates(saved);
-            Assert.Equal(had.Select(t => outside.Contains(t) ? (NoTemplate, 0) : t), kept);
-            int cleared = had.Count(outside.Contains);
-            Assert.True(errors.Length == cleared + keptTrees.Count, $"{cleared} cells cleared, {keptTrees.Count} trees kept, but {errors.Length} load errors: " + string.Join("\n", errors));
-            output.WriteLine($"{had.Count(t => t.Type != NoTemplate)} template cells, {cleared} cleared, {keptTrees.Count} overlapping trees kept");
+            (int Type, int Icon)[] had = Templates(input);
+            Assert.Equal(had, Templates(saved));
+            int[] hidden = Enumerable.Range(0, Cells).Where(c => outside.Contains(had[c])).ToArray();
+            Assert.Equal(hidden, plugin.Map.UnknownEntries.Where(u => u.Section == "MapPack").Select(u => u.Cell.Value));
+            Assert.True(errors.Length == hidden.Length + keptTrees.Count, $"{hidden.Length} tiles and {keptTrees.Count} trees kept, but {errors.Length} load errors: " + string.Join("\n", errors));
+            output.WriteLine($"{had.Count(t => t.Type != NoTemplate)} template cells, {hidden.Length} kept but not shown, {keptTrees.Count} overlapping trees kept");
 
             Assert.Equal(Unpack(input, "OverlayPack", 1), Unpack(saved, "OverlayPack", 1));
 

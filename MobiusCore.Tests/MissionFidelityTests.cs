@@ -64,6 +64,42 @@ namespace MobiusCore.Tests
             Assert.EndsWith(",0,None,0,None", Saved(plugin, "no-orders", "INFANTRY").Single());
         }
 
+        private static (ushort Type, byte Icon) TileIn(string path, IGamePlugin plugin, int cell)
+        {
+            INI ini = new INI();
+            ini.Parse(File.ReadAllText(path));
+            bool modified = false;
+            byte[] pack = INITools.DecompressLCWSection(ini["MapPack"], plugin.Map.Metrics, 3, new List<string>(), ref modified);
+            return ((ushort)(pack[cell * 2] | pack[cell * 2 + 1] << 8), pack[plugin.Map.Metrics.Length * 2 + cell]);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ATileItsTemplateDoesNotHaveStaysInTheFile(bool pastTheEnd)
+        {
+            const int cell = 8050;
+            string made = TestPaths.Output($"fidelity-tile-{pastTheEnd}.ini"), saved = TestPaths.Output($"fidelity-tile-{pastTheEnd}-saved.ini");
+            IGamePlugin plugin = Load("tile-" + pastTheEnd, out _);
+            TemplateType type = pastTheEnd ? plugin.Map.TemplateTypes.Single(t => t.Name == "bridge2")
+                : plugin.Map.TemplateTypes.First(t => t.ExistsInTheater && t.IconMask != null && t.IconWidth > 1 && !t.IconMask[0, 0] && !t.Name.StartsWith("br"));
+            byte icon = (byte)(pastTheEnd ? type.NumIcons : 0);
+            plugin.Map.Templates[cell] = new Template { Type = type, Icon = icon };
+            plugin.Save(made, FileType.INI);
+
+            plugin = EditorHost.Shared.Load(made, out string[] errors);
+            Assert.Null(plugin.Map.Templates[cell]);
+            Assert.Contains(errors, e => e.Contains($"cell {cell} ") && e.Contains("kept"));
+            Assert.Single(plugin.Map.HiddenAt(cell));
+            plugin.Save(saved, FileType.INI);
+            Assert.Equal((type.ID, icon), TileIn(saved, plugin, cell));
+
+            TemplateType other = plugin.Map.TemplateTypes.First(t => t.ExistsInTheater && t.ID != type.ID && t.ID != 255 && (t.Flags & TemplateTypeFlag.Clear) == 0 && (t.Flags & TemplateTypeFlag.Group) == 0);
+            plugin.Map.Templates[cell] = new Template { Type = other, Icon = 0 };
+            plugin.Save(saved, FileType.INI);
+            Assert.Equal((other.ID, (byte)0), TileIn(saved, plugin, cell));
+        }
+
         [Fact]
         public void ATeamThatJumpsPastItsLastOrderStillEnds()
         {

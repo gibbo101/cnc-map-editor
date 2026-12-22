@@ -1505,8 +1505,7 @@ namespace MobiusEditor.RedAlert
                             bool tileOk = false;
                             if (iconValue >= templateType.NumIcons)
                             {
-                                errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] has an icon set ({4}) that is outside its icons range; clearing.", templateType.Name.ToUpper(), cellNr, x, y, iconValue));
-                                modified = true;
+                                errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] has an icon set ({4}) that is outside its icons range; kept, but not shown.", templateType.Name.ToUpper(), cellNr, x, y, iconValue));
                             }
                             else if (!templateType.IsRandom && templateType.IconMask != null && !templateType.IconMask[iconValue / templateType.IconWidth, iconValue % templateType.IconWidth])
                             {
@@ -1517,12 +1516,12 @@ namespace MobiusEditor.RedAlert
                                     errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}], icon {4} is an illegal {5} tile; fixing.", templateType.Name.ToUpper(), cellNr, x, y, iconValue, type));
                                     // Only adapt this after adding the old icon value in the message.
                                     iconValue = newIcon;
+                                    modified = true;
                                 }
                                 else
                                 {
-                                    errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] has an icon set ({4}) that is not part of its placeable cells; clearing.", templateType.Name.ToUpper(), cellNr, x, y, iconValue));
+                                    errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] has an icon set ({4}) that is not part of its placeable cells; kept, but not shown.", templateType.Name.ToUpper(), cellNr, x, y, iconValue));
                                 }
-                                modified = true;
                             }
                             else if (templateType != TemplateTypes.Clear)
                             {
@@ -1531,6 +1530,11 @@ namespace MobiusEditor.RedAlert
                             if (!tileOk)
                             {
                                 Map.Templates[y, x] = null;
+                                // The game reads a missing icon as another of the template's, which may be rock or water.
+                                if (templateType != TemplateTypes.Clear)
+                                {
+                                    Map.UnknownEntries.Add(new UnknownEntry("MapPack", cellNr.ToString(), templateType.ID + ":" + iconValue, "tile " + templateType.Name.ToUpper() + " has no icon " + iconValue, true, templateType.ModSource));
+                                }
                             }
                             else
                             {
@@ -4284,6 +4288,10 @@ namespace MobiusEditor.RedAlert
 
         private void SaveMapPack(INI ini)
         {
+            // Tiles the map can't show go back where they were, unless another tile has since taken the cell.
+            Dictionary<int, string[]> keptTiles = Map.UnknownEntries.Where(u => u.Section == "MapPack")
+                .GroupBy(u => int.Parse(u.Key)).ToDictionary(g => g.Key, g => g.Last().Value.Split(':'));
+            string[] KeptTile(int x, int y) => Map.Templates[y, x] == null && keptTiles.TryGetValue(y * Map.Metrics.Width + x, out string[] tile) ? tile : null;
             using (MemoryStream stream = new MemoryStream())
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
             {
@@ -4293,7 +4301,7 @@ namespace MobiusEditor.RedAlert
                     {
                         Template template = Map.Templates[y, x];
                         bool placed = template != null && (template.Type.Flags & TemplateTypeFlag.Clear) == TemplateTypeFlag.None;
-                        writer.Write(placed ? (ushort)template.Type.ID : UInt16.MaxValue);
+                        writer.Write(placed ? (ushort)template.Type.ID : KeptTile(x, y) is string[] kept ? ushort.Parse(kept[0]) : UInt16.MaxValue);
                     }
                 }
                 for (int y = 0; y < Map.Metrics.Height; ++y)
@@ -4302,7 +4310,7 @@ namespace MobiusEditor.RedAlert
                     {
                         Template template = Map.Templates[y, x];
                         bool placed = template != null && (template.Type.Flags & TemplateTypeFlag.Clear) == TemplateTypeFlag.None;
-                        writer.Write(placed ? (byte)template.Icon : (byte)0);
+                        writer.Write(placed ? (byte)template.Icon : KeptTile(x, y) is string[] kept ? byte.Parse(kept[1]) : (byte)0);
                     }
                 }
                 ini.Sections.Remove("MapPack");

@@ -27,7 +27,7 @@ namespace MobiusEditor.Model
             ModSource = modSource;
         }
 
-        /// <summary>The name of the type the entry places, or the overlay's number.</summary>
+        /// <summary>The name of the type the entry places, the overlay's number, or the tile's number and icon.</summary>
         public string TypeName => IsPlacedObject(Section) ? Value.Split(',').ElementAtOrDefault(1) : Value.Split(',')[0];
 
         /// <summary>The number of the cell the entry is placed on; null for a rebuild-list entry.</summary>
