@@ -50,8 +50,8 @@ namespace MobiusCli
             o.WriteLine("waypoints: " + map.Waypoints.Count(w => w.Cell.HasValue));
             List<string> requiredMods = RequiredMods(map, session);
             o.WriteLine(requiredMods.Count == 0 ? "requires mods: none (vanilla-safe)" : "requires mods: " + string.Join(", ", requiredMods));
-            o.WriteLine("unknown entries: " + map.UnknownEntries.Count);
-            foreach (UnknownEntry u in map.UnknownEntries) o.WriteLine("  " + u);
+            WriteEntries(o, "unknown entries", map.UnknownEntries.Where(u => !u.IsKnownContent).ToList());
+            WriteEntries(o, "hidden entries", map.UnknownEntries.Where(u => u.IsKnownContent).ToList());
             o.WriteLine("load errors: " + errors.Length);
             foreach (string e in errors) o.WriteLine("  " + e);
             return 0;
@@ -169,7 +169,23 @@ namespace MobiusCli
         /// <summary>The options of `edit` that say what to open and where to write, not what to change.</summary>
         private static readonly HashSet<string> ProfileOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "out", "game", "game-type", "mod" };
 
-        /// <summary>Distinct mods that supplied the types the map places, and the mod declaring its grid when it's past 128; empty = vanilla-safe.</summary>
+        private static void WriteEntries(TextWriter o, string label, List<UnknownEntry> entries)
+        {
+            o.WriteLine(label + ": " + entries.Count);
+            foreach (UnknownEntry u in entries) o.WriteLine("  " + u);
+        }
+
+        /// <summary>The mods whose manifests declare the attack targets the map's teams and triggers use.</summary>
+        private static IEnumerable<string> TargetMods(Map map, EditorSession session)
+        {
+            HashSet<long> targets = map.TeamTypes.SelectMany(t => t.Missions)
+                .Where(m => m.Mission.Mission == MobiusEditor.RedAlert.TeamMissionTypes.Attack.Mission).Select(m => (long)m.Argument)
+                .Concat(map.Triggers.SelectMany(t => new[] { t.Action1, t.Action2 })
+                    .Where(a => a.ActionType == MobiusEditor.RedAlert.ActionTypes.TACTION_PREFERRED_TARGET).Select(a => a.Data)).ToHashSet();
+            return session.ModManifests.Where(m => m.Quarries.Any(q => targets.Contains(q.Id))).Select(m => m.ModName);
+        }
+
+        /// <summary>Distinct mods that supplied the types the map holds, shown or hidden, and the targets it uses, and the mod declaring its grid when it's past 128; empty = vanilla-safe.</summary>
         private static List<string> RequiredMods(Map map, EditorSession session) =>
             map.Templates.Select(t => t.Value?.Type?.ModSource)
                 .Append(map.Metrics.Width > MobiusEditor.RedAlert.Constants.MaxSize.Width ? session.BigGridMod : null)
@@ -178,6 +194,8 @@ namespace MobiusCli
                 .Concat(map.Technos.Select(t => t.Occupier).OfType<Unit>().Select(u => u.Type?.ModSource))
                 .Concat(map.Technos.Select(t => t.Occupier).OfType<InfantryGroup>()
                     .SelectMany(g => g.Infantry).Where(i => i != null).Select(i => i.Type?.ModSource))
+                .Concat(map.UnknownEntries.Select(u => u.ModSource))
+                .Concat(TargetMods(map, session))
                 .Where(s => !string.IsNullOrEmpty(s))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)

@@ -134,7 +134,7 @@ namespace MobiusCli
             if (!prebuilt && spec["base"] == null) throw new ArgumentException("prebuilt=no needs a base priority: a building that isn't there at the start only exists in the rebuild base");
             string ignored = new[] { "house", "strength", "facing", "trigger", "sellable", "rebuild" }.FirstOrDefault(p => spec[p] != null);
             if (!prebuilt && ignored != null) throw new ArgumentException($"prebuilt=no can't take {ignored}: the rebuild base keeps only the type, the cell and the order");
-            int inBase = map.Buildings.OfType<Building>().Count(b => b.Occupier.BasePriority >= 0);
+            int inBase = ObjectEdit.RebuildBaseSize(map);
             Building building = ObjectEdit.PlaceBuilding(map, type, DefaultHouse, OnMap(spec.At), out _, out _)
                 ?? throw Blocked(type.Name, spec.At, Blocker(map.Buildings, spec.At, type.OccupyMask));
 

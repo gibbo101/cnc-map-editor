@@ -122,8 +122,8 @@ namespace MobiusEditor.Model
         }
 
         /// <summary>
-        /// Renumbers every building in the AI's rebuild base 0..n-1, with the edited one at its requested
-        /// (clamped) slot. No-op when the edited building is outside the base.
+        /// Renumbers the AI's rebuild base 0..n-1, kept entries included, with the edited building at its
+        /// requested (clamped) slot. No-op when the edited building is outside the base.
         /// </summary>
         public static void AdjustBuildPriorities(Map map, Building edited)
         {
@@ -131,33 +131,42 @@ namespace MobiusEditor.Model
             {
                 return;
             }
-            List<Building> baseBuildings = map.Buildings.OfType<Building>()
+            List<object> order = RebuildOrder(map);
+            int newPriority = Math.Max(0, Math.Min(order.Count - 1, edited.BasePriority));
+            order.Remove(edited);
+            order.Insert(newPriority, edited);
+            Renumber(map, order);
+        }
+
+        /// <summary>The rebuild base in order: placed buildings and the kept entries among them.</summary>
+        private static List<object> RebuildOrder(Map map)
+        {
+            return map.Buildings.OfType<Building>()
                 .OrderBy(b => { map.Metrics.GetCell(b.Location, out int cell); return cell; })
-                .Select(b => b.Occupier)
-                .Where(b => b.BasePriority >= 0)
-                .ToList();
-            int newPriority = Math.Max(0, Math.Min(baseBuildings.Count - 1, edited.BasePriority));
-            List<Building> sorted = baseBuildings.OrderBy(b => b.BasePriority).ToList();
-            sorted.Remove(edited);
-            sorted.Insert(newPriority, edited);
-            for (int i = 0; i < sorted.Count; ++i)
+                .Where(b => b.Occupier.BasePriority >= 0)
+                .Select(b => (Priority: b.Occupier.BasePriority, Item: (object)b.Occupier))
+                .Concat(map.UnknownEntries.Where(u => u.Section == "Base").Select(u => (Priority: int.Parse(u.Key), Item: (object)u)))
+                .OrderBy(e => e.Priority).Select(e => e.Item).ToList();
+        }
+
+        /// <summary>How many entries the rebuild base has, kept ones included.</summary>
+        public static int RebuildBaseSize(Map map) => RebuildOrder(map).Count;
+
+        private static void Renumber(Map map, List<object> order)
+        {
+            Dictionary<UnknownEntry, UnknownEntry> renumbered = new Dictionary<UnknownEntry, UnknownEntry>();
+            for (int i = 0; i < order.Count; ++i)
             {
-                sorted[i].BasePriority = i;
+                if (order[i] is Building building) building.BasePriority = i;
+                else if (order[i] is UnknownEntry entry) renumbered[entry] = entry.WithKey(i.ToString());
             }
+            map.SetUnknownEntries(map.UnknownEntries.Select(u => renumbered.TryGetValue(u, out UnknownEntry r) ? r : u));
         }
 
         /// <summary>Closes the gap when a building leaves the rebuild base.</summary>
         public static void CompactBuildPriorities(Map map)
         {
-            Building[] baseBuildings = map.Buildings.OfType<Building>()
-                .Select(b => b.Occupier)
-                .Where(b => b.BasePriority >= 0)
-                .OrderBy(b => b.BasePriority)
-                .ToArray();
-            for (int i = 0; i < baseBuildings.Length; ++i)
-            {
-                baseBuildings[i].BasePriority = i;
-            }
+            Renumber(map, RebuildOrder(map));
         }
 
         /// <summary>The fork's building invariants, applied after every edit.</summary>

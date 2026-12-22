@@ -23,7 +23,7 @@ namespace MobiusCli.Tests
             "boom=0,2,0,0,7,-1,0,0,-1,0,3,-1,-1,2,0,-1,-1,-1",
             "clok=0,2,0,0,13,-1,10,0,-1,0,3,-1,-1,2,0,-1,-1,-1",
         };
-        private static readonly string[] TdTriggerRows = { "boom=Destroyed,Lose,0,GoodGuy,None,0", "tree=Attacked,Win,0,GoodGuy,None,0", "clok=Time,Win,10,GoodGuy,None,0" };
+        private static readonly string[] TdTriggerRows = { "boom=Destroyed,Lose,0,GoodGuy,None,0", "tree=Attacked,Win,0,None,None,0", "clok=Time,Win,10,GoodGuy,None,0" };
 
         private static string RaMap()
         {
@@ -137,6 +137,17 @@ namespace MobiusCli.Tests
             Assert.Equal((1, true), (BuildingAt(map, 40, 50).BasePriority, BuildingAt(map, 40, 50).IsPrebuilt));
             Assert.Equal((2, false, "USSR"), (BuildingAt(map, 44, 50).BasePriority, BuildingAt(map, 44, 50).IsPrebuilt, BuildingAt(map, 44, 50).House.Name));
             Assert.Equal(0, BuildingAt(map, 48, 50).BasePriority);
+        }
+
+        [Fact]
+        public void BasePriorityCountsTheRebuildEntriesTheMapCannotShow()
+        {
+            string source = RaMap(), withBase = TestPaths.Output("cli-objects-kept-base.ini"), outPath = TestPaths.Output("cli-objects-kept-base-out.ini");
+            File.WriteAllLines(withBase, File.ReadAllLines(source).SelectMany(l => l.Trim() == "Count=0" ? new[] { "Count=1", "000=ZZNOPE,2000" } : new[] { l }));
+            Assert.Equal(0, Commands.Edit(Invocation.Parse(new[] { "edit", withBase, "--out", outPath, "--place-building", "POWR@40,50:base=1" }), EditorHost.Shared, new StringWriter()));
+            string[] saved = File.ReadAllLines(outPath);
+            Assert.Contains("000=ZZNOPE,2000", saved);
+            Assert.Contains("001=POWR,6440", saved);
         }
 
         [Fact]

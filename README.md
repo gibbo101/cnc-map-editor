@@ -30,8 +30,8 @@ dotnet run --project MobiusCli -- mods                                # installe
 `--mod <dir>` may repeat and is applied in order, last wins, like the game.
 
 `edit` applies its operations in the order given and writes the result to `--out`, never over the
-input. If any operation can't be done (an unknown name, a held cell, a cell outside the map), it says
-why and writes nothing.
+input. If any operation can't be done (an unknown name, a held cell, a cell outside the map), or the
+result breaks the game's rules for a map, it says why and writes nothing.
 
 | Operation | What it does |
 |---|---|

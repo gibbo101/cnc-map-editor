@@ -37,19 +37,32 @@ namespace MobiusEditor.Shell
 
     public static class TriggerArgPresenter
     {
-        /// <summary>Coerces the event for its type and describes its value control.</summary>
-        public static TriggerArgPresentation ForEvent(IGamePlugin plugin, TriggerEvent evt)
+        /// <summary>Coerces the event for its type and describes its value control; keepUnlisted offers a value missing from its option list by number instead.</summary>
+        public static TriggerArgPresentation ForEvent(IGamePlugin plugin, TriggerEvent evt, bool keepUnlisted = false)
         {
-            plugin.CoerceEventArg(evt);
-            return Present(plugin, plugin.GetEventArgType(evt.EventType), evt.Data, evt.Team, null, null);
+            TriggerArgType argType = plugin.GetEventArgType(evt.EventType);
+            if (!keepUnlisted || !IsUnlisted(plugin, argType, evt.Data)) plugin.CoerceEventArg(evt);
+            return Present(plugin, argType, evt.Data, evt.Team, null, null);
         }
 
-        /// <summary>Coerces the action for its type and describes its value control; trigger references list the working set.</summary>
-        public static TriggerArgPresentation ForAction(IGamePlugin plugin, TriggerAction act, IEnumerable<Trigger> workingTriggers)
+        private static bool IsUnlisted(IGamePlugin plugin, TriggerArgType argType, long data) =>
+            TriggerArg.FieldOf(argType) == TriggerArgField.Data && plugin.GetArgRange(argType) == null
+                && plugin.GetArgOptions(argType)?.Any(o => o.Value == data) == false;
+
+        private static List<(long Value, string Label)> WithValue(IEnumerable<(long Value, string Label)> options, long value)
+        {
+            List<(long Value, string Label)> all = options.ToList();
+            if (all.All(o => o.Value != value)) all.Add((value, value.ToString()));
+            return all;
+        }
+
+        /// <summary>Coerces the action for its type and describes its value control; trigger references list the working set. For keepUnlisted see ForEvent.</summary>
+        public static TriggerArgPresentation ForAction(IGamePlugin plugin, TriggerAction act, IEnumerable<Trigger> workingTriggers, bool keepUnlisted = false)
         {
             List<Trigger> working = workingTriggers?.ToList() ?? new List<Trigger>();
-            plugin.CoerceActionArg(act, working);
-            return Present(plugin, plugin.GetActionArgType(act.ActionType), act.Data, act.Team, act.Trigger, working);
+            TriggerArgType argType = plugin.GetActionArgType(act.ActionType);
+            if (!keepUnlisted || !IsUnlisted(plugin, argType, act.Data)) plugin.CoerceActionArg(act, working);
+            return Present(plugin, argType, act.Data, act.Team, act.Trigger, working);
         }
 
         /// <summary>
@@ -57,11 +70,12 @@ namespace MobiusEditor.Shell
         /// the fork's MissionItemControl switch. Waypoint orders share the trigger waypoint
         /// option list; options-list orders use the mission's own dropdown; numeric kinds get
         /// a spinner with the fork's ranges. The returned Value is the argument coerced into
-        /// validity (clamped, or snapped to the first option).
+        /// validity (clamped, or snapped to the first option unless keepUnlisted).
         /// </summary>
-        public static TriggerArgPresentation ForTeamMission(IGamePlugin plugin, TeamMission mission, int argument)
+        public static TriggerArgPresentation ForTeamMission(IGamePlugin plugin, TeamMission mission, int argument, bool keepUnlisted = false)
         {
             TriggerArgPresentation p = new TriggerArgPresentation();
+            List<(long Value, string Label)> Listed(List<(long Value, string Label)> options) => keepUnlisted ? WithValue(options, argument) : options;
             switch (mission.ArgType)
             {
                 case TeamMissionArgType.None:
@@ -69,12 +83,12 @@ namespace MobiusEditor.Shell
                     break;
                 case TeamMissionArgType.Waypoint:
                     p.Control = TriggerArgControl.DataList;
-                    p.Options = plugin.GetArgOptions(TriggerArgType.Waypoint);
+                    p.Options = Listed(plugin.GetArgOptions(TriggerArgType.Waypoint));
                     p.Value = TriggerArg.CheckInList(argument, p.Options.ToList());
                     break;
                 case TeamMissionArgType.OptionsList:
                     p.Control = TriggerArgControl.DataList;
-                    p.Options = mission.DropdownOptions.Select(o => ((long)o.Value, o.Label)).ToList();
+                    p.Options = Listed(mission.DropdownOptions.Select(o => ((long)o.Value, o.Label)).ToList());
                     p.Value = TriggerArg.CheckInList(argument, p.Options.ToList());
                     break;
                 case TeamMissionArgType.GlobalNumber:
@@ -131,7 +145,7 @@ namespace MobiusEditor.Shell
                     else
                     {
                         p.Control = TriggerArgControl.DataList;
-                        p.Options = plugin.GetArgOptions(argType);
+                        p.Options = WithValue(plugin.GetArgOptions(argType), data);
                         p.Value = data;
                     }
                     break;
