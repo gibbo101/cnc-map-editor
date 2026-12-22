@@ -183,6 +183,9 @@ namespace MobiusEditor.Model
 
         public TriggerMultiStyleType EventControl { get; set; } = TriggerMultiStyleType.Only;
 
+        /// <summary>True when Red Alert runs only Action1 although Action2 is filled in.</summary>
+        public bool Action2SwitchedOff { get; set; }
+
         private readonly TriggerEvent event1 = new TriggerEvent();
         public TriggerEvent Event1 { get { return event1;  } }
 
@@ -203,6 +206,7 @@ namespace MobiusEditor.Model
                 PersistentType = this.PersistentType,
                 House = this.House ?? Model.House.None,
                 EventControl = this.EventControl,
+                Action2SwitchedOff = this.Action2SwitchedOff,
             };
             clone.Event1.FillDataFrom(this.Event1);
             clone.Event2.FillDataFrom(this.Event2);
@@ -232,6 +236,7 @@ namespace MobiusEditor.Model
                 && PersistentType == other.PersistentType
                 && House.EqualsOrDefaultIgnoreCase(other.House, Model.House.None)
                 && EventControl == other.EventControl
+                && Action2SwitchedOff == other.Action2SwitchedOff
                 && Event1.Equals(other.Event1)
                 && Event2.Equals(other.Event2)
                 && Action1.Equals(other.Action1)

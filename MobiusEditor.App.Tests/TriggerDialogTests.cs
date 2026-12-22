@@ -71,6 +71,39 @@ namespace MobiusEditor.App.Tests
         }
 
         [AvaloniaFact]
+        public void ASwitchedOffSecondActionShowsAndCanBeSwitchedOn()
+        {
+            MainWindow window = Open();
+            Trigger loaded = new Trigger { Name = "off1", House = "USSR", Action2SwitchedOff = true };
+            loaded.Action2.ActionType = RA.ActionTypes.TACTION_WIN;
+            window.Document.Map.Triggers.Add(loaded);
+            window.Document.Map.Triggers.Add(new Trigger { Name = "abc1", House = "USSR" });
+            TriggersWindow dialog = window.OpenTriggersDialog();
+            Dispatcher.UIThread.RunJobs();
+            CheckBox runs = dialog.FindControl<CheckBox>("Action2RunsCheck");
+            ListBox list = dialog.FindControl<ListBox>("TriggerList");
+            Assert.Equal(new[] { "abc1", "off1" }, list.Items.Cast<string>());
+            Assert.Equal("abc1", dialog.Selected.Name);
+            Assert.False(runs.IsVisible);
+            list.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(runs.IsVisible);
+            Assert.False(runs.IsChecked);
+            Assert.True(dialog.Selected.Action2SwitchedOff);
+            runs.IsChecked = true;
+            Assert.False(dialog.Selected.Action2SwitchedOff);
+            runs.IsChecked = false;
+            Assert.True(dialog.Selected.Action2SwitchedOff);
+            dialog.FindControl<ComboBox>("Action2Type").SelectedItem = TriggerAction.None;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(runs.IsVisible);
+            Assert.False(dialog.Selected.Action2SwitchedOff);
+            dialog.FindControl<Button>("OkButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "off1", "abc1" }, window.Document.Map.Triggers.Select(t => t.Name));
+        }
+
+        [AvaloniaFact]
         public void EventTwoAppearsOnlyForMultiEventStyles()
         {
             MainWindow window = Open();

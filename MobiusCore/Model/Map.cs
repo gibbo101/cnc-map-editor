@@ -2371,7 +2371,7 @@ namespace MobiusEditor.Model
             {
                 SetUnknownEntries(UnknownEntries.Select(u => u.WithTriggerRenamed(name1, name2)).Where(u => u != null));
             }
-            CleanUpTriggers(newTriggers, undoList, redoList, cellTriggerLocations);
+            CleanUpTriggers(newTriggers, renameActions, undoList, redoList, cellTriggerLocations);
         }
 
         /// <summary>Replaces the kept entries with another version of them, as an edit or its undo does.</summary>
@@ -2382,13 +2382,24 @@ namespace MobiusEditor.Model
             UnknownEntries.AddRange(replacement);
         }
 
-        private void CleanUpTriggers(List<Trigger> triggers, Dictionary<object, string> undoList, Dictionary<object, string> redoList, Dictionary<CellTrigger, int> cellTriggerLocations)
+        /// <summary>The names usable for a kind of object, plus those already attached to one although they can't fire from it.</summary>
+        private HashSet<string> LinkableTriggers(List<Trigger> triggers, List<(string Name1, string Name2)> renameActions, Func<IEnumerable<Trigger>, IEnumerable<Trigger>> filter)
+        {
+            HashSet<string> suitedBefore = filter(Triggers).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> unsuitedBefore = Triggers.Select(t => t.Name).Where(n => !suitedBefore.Contains(n))
+                .Select(n => renameActions.Aggregate(n, (name, r) => String.Equals(name, r.Name1, StringComparison.OrdinalIgnoreCase) ? r.Name2 : name));
+            HashSet<string> linkable = triggers.Select(t => t.Name).Intersect(unsuitedBefore, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            linkable.UnionWith(filter(triggers).Select(t => t.Name));
+            return linkable;
+        }
+
+        private void CleanUpTriggers(List<Trigger> triggers, List<(string Name1, string Name2)> renameActions, Dictionary<object, string> undoList, Dictionary<object, string> redoList, Dictionary<CellTrigger, int> cellTriggerLocations)
         {
             // Clean techno types
             HashSet<string> availableTriggers = triggers.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            HashSet<string> availableUnitTriggers = FilterUnitTriggers(triggers).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            HashSet<string> availableBuildingTriggers = FilterStructureTriggers(triggers).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            HashSet<string> availableTerrainTriggers = FilterTerrainTriggers(triggers).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> availableUnitTriggers = LinkableTriggers(triggers, renameActions, FilterUnitTriggers);
+            HashSet<string> availableBuildingTriggers = LinkableTriggers(triggers, renameActions, FilterStructureTriggers);
+            HashSet<string> availableTerrainTriggers = LinkableTriggers(triggers, renameActions, FilterTerrainTriggers);
             foreach (ITechno techno in GetAllTechnos())
             {
                 if (techno is Infantry infantry)
@@ -2441,7 +2452,7 @@ namespace MobiusEditor.Model
                     trig.Action2.Trigger = Trigger.None;
                 }
             }
-            CleanUpCellTriggers(triggers, undoList, redoList, cellTriggerLocations);
+            CleanUpCellTriggers(triggers, renameActions, undoList, redoList, cellTriggerLocations);
         }
 
         private void CheckTechnoTrigger(ITechno techno, HashSet<string> availableTriggers, Dictionary<object, string> undoList, Dictionary<object, string> redoList)
@@ -2461,9 +2472,9 @@ namespace MobiusEditor.Model
             }
         }
 
-        private void CleanUpCellTriggers(List<Trigger> triggers, Dictionary<object, string> undoList, Dictionary<object, string> redoList, Dictionary<CellTrigger, int> cellTriggerLocations)
+        private void CleanUpCellTriggers(List<Trigger> triggers, List<(string Name1, string Name2)> renameActions, Dictionary<object, string> undoList, Dictionary<object, string> redoList, Dictionary<CellTrigger, int> cellTriggerLocations)
         {
-            HashSet<string> placeableTrigs = FilterCellTriggers(triggers).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> placeableTrigs = LinkableTriggers(triggers, renameActions, FilterCellTriggers);
             List<int> cellsToClear = new List<int>();
             foreach ((int cell, CellTrigger value) in CellTriggers)
             {

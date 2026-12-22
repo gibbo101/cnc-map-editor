@@ -393,6 +393,7 @@ namespace MobiusEditor.Headless
                 t.House = raw.House;
                 t.PersistentType = raw.PersistentType;
                 t.EventControl = raw.EventControl;
+                t.Action2SwitchedOff = raw.Action2SwitchedOff;
                 t.Event1.FillDataFrom(raw.Event1);
                 t.Event2.FillDataFrom(raw.Event2);
                 t.Action1.FillDataFrom(raw.Action1);

@@ -99,7 +99,7 @@ namespace MobiusEditor.App
             bool raHouses = map.Houses.Any(h => h is RA.House);
             foreach (Control c in new Control[] { TechLevelNud, IQNud, MaxInfantryNud, MaxVesselNud, PlayerControlCheck }) c.IsVisible = raHouses;
             EdgeCombo.ItemsSource = Globals.MapEdges;
-            foreach (HouseType ally in map.HouseTypes.Where(h => h.IsForAlliances))
+            foreach (HouseType ally in map.HousesForAlliances.Select(h => h.Type))
             {
                 AlliesPanel.Children.Add(new CheckBox { Content = ally.Name, Tag = ally.ID });
             }
@@ -155,7 +155,6 @@ namespace MobiusEditor.App
                         house.Allies = v.Allies;
                         if (house is RA.House ra)
                         {
-                            ra.HasTechLevel |= ra.TechLevel != v.TechLevel;
                             ra.TechLevel = v.TechLevel;
                             ra.IQ = v.IQ;
                             ra.MaxInfantry = v.MaxInfantry;

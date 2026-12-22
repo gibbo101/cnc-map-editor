@@ -4,6 +4,7 @@
 // map, triggers from the working list being edited). The value is coerced into validity
 // first — the headless equivalent of the fork dialog's Update*Controls switches, built on
 // the plugin's structured arg-type tables.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MobiusEditor.Interface;
@@ -46,8 +47,9 @@ namespace MobiusEditor.Shell
         }
 
         private static bool IsUnlisted(IGamePlugin plugin, TriggerArgType argType, long data) =>
-            TriggerArg.FieldOf(argType) == TriggerArgField.Data && plugin.GetArgRange(argType) == null
-                && plugin.GetArgOptions(argType)?.Any(o => o.Value == data) == false;
+            TriggerArg.FieldOf(argType) == TriggerArgField.Data && (plugin.GetArgRange(argType) is (long Min, long Max) range
+                ? data < range.Min || data > range.Max
+                : plugin.GetArgOptions(argType)?.Any(o => o.Value == data) == false);
 
         private static List<(long Value, string Label)> WithValue(IEnumerable<(long Value, string Label)> options, long value)
         {
@@ -94,9 +96,9 @@ namespace MobiusEditor.Shell
                 case TeamMissionArgType.GlobalNumber:
                     (long gMin, long gMax) = plugin.GetArgRange(TriggerArgType.GlobalNumber) ?? (0L, int.MaxValue);
                     p.Control = TriggerArgControl.Number;
-                    p.Min = gMin;
-                    p.Max = gMax;
-                    p.Value = ((long)argument).Restrict(gMin, gMax);
+                    p.Min = keepUnlisted ? Math.Min(gMin, argument) : gMin;
+                    p.Max = keepUnlisted ? Math.Max(gMax, argument) : gMax;
+                    p.Value = ((long)argument).Restrict(p.Min, p.Max);
                     break;
                 case TeamMissionArgType.MapCell:
                     p.Control = TriggerArgControl.Number;
@@ -125,12 +127,12 @@ namespace MobiusEditor.Shell
                     break;
                 case TriggerArgField.Team:
                     p.Control = TriggerArgControl.NameList;
-                    p.Names = TeamType.None.Yield().Concat(plugin.Map.TeamTypes.Select(t => t.Name)).ToList();
+                    p.Names = TeamType.None.Yield().Concat(plugin.Map.TeamTypes.Select(t => t.Name).OrderBy(n => n, new ExplorerComparer())).ToList();
                     p.Name = team;
                     break;
                 case TriggerArgField.Trigger:
                     p.Control = TriggerArgControl.NameList;
-                    p.Names = Trigger.None.Yield().Concat(working.Select(t => t.Name)).ToList();
+                    p.Names = Trigger.None.Yield().Concat(working.Select(t => t.Name).OrderBy(n => n, new ExplorerComparer())).ToList();
                     p.Name = trigger;
                     break;
                 default:
@@ -138,8 +140,8 @@ namespace MobiusEditor.Shell
                     if (range.HasValue)
                     {
                         p.Control = TriggerArgControl.Number;
-                        p.Min = range.Value.Min;
-                        p.Max = range.Value.Max;
+                        p.Min = Math.Min(range.Value.Min, data);
+                        p.Max = Math.Max(range.Value.Max, data);
                         p.Value = data;
                     }
                     else

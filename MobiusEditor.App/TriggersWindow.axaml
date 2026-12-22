@@ -63,6 +63,7 @@
               <NumericUpDown Grid.Column="1" Name="Action2Nud" Margin="6,0,0,0" FormatString="0" />
               <ComboBox Grid.Column="1" Name="Action2Value" Margin="6,0,0,0" HorizontalAlignment="Stretch" />
             </Grid>
+            <CheckBox Name="Action2RunsCheck" Content="Runs together with action 1" IsVisible="False" />
           </StackPanel>
           <TextBlock Name="SummaryLabel" TextWrapping="Wrap" Opacity="0.8" />
           <TextBlock Name="CheckResults" TextWrapping="Wrap" IsVisible="False" />

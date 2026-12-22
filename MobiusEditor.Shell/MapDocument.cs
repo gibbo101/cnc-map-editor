@@ -798,7 +798,7 @@ namespace MobiusEditor.Shell
         /// <summary>Triggers a cell trigger may reference: only those whose event can fire from a cell.</summary>
         public IReadOnlyList<string> AvailableCellTriggers() =>
             Map == null ? (IReadOnlyList<string>)Array.Empty<string>()
-                        : Map.FilterCellTriggers().Select(t => t.Name).ToList();
+                        : Map.FilterCellTriggers().Select(t => t.Name).Distinct().OrderBy(n => n, new ExplorerComparer()).ToList();
 
         /// <summary>Places a cell trigger; only into an empty cell, and only for an eligible trigger name.</summary>
         public void PlaceCellTrigger(Point location, string trigger)

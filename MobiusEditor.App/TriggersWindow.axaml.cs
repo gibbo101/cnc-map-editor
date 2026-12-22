@@ -56,10 +56,11 @@ namespace MobiusEditor.App
             HouseCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && HouseCombo.SelectedItem is string h) { Selected.House = h; UpdateSummary(); } };
             PersistenceCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && PersistenceCombo.SelectedIndex >= 0) { Selected.PersistentType = (TriggerPersistentType)PersistenceCombo.SelectedIndex; UpdateSummary(); } };
             EventControlCombo.SelectionChanged += (s, e) => { if (!updating && Selected != null && EventControlCombo.SelectedIndex >= 0) { Selected.EventControl = (TriggerMultiStyleType)EventControlCombo.SelectedIndex; ApplyEventControl(); UpdateSummary(); } };
+            Action2RunsCheck.IsCheckedChanged += (s, e) => { if (!updating && Selected != null) { Selected.Action2SwitchedOff = Action2RunsCheck.IsChecked != true; UpdateSummary(); } };
             OkButton.Click += (s, e) => { session.Commit(); committed = true; Close(); };
             CancelButton.Click += (s, e) => Close();
             Closed += (s, e) => { if (!committed) session.Cancel(); };
-            RefreshList(Editor.Triggers.FirstOrDefault());
+            RefreshList(ListOrder(Editor.Triggers).FirstOrDefault());
         }
 
         private void AddTrigger()
@@ -84,7 +85,7 @@ namespace MobiusEditor.App
             if (Selected == null) return;
             Editor.Remove(Selected);
             ErrorLabel.Text = "";
-            RefreshList(Editor.Triggers.FirstOrDefault());
+            RefreshList(ListOrder(Editor.Triggers).FirstOrDefault());
         }
 
         private void RenameTrigger()
@@ -108,10 +109,13 @@ namespace MobiusEditor.App
                 || (t.Action2.ActionType?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false);
         }
 
+        /// <summary>Lists show triggers by name; the map keeps them in the order the game runs them.</summary>
+        private static IEnumerable<Trigger> ListOrder(IEnumerable<Trigger> triggers) => triggers.OrderBy(t => t.Name, new ExplorerComparer());
+
         private void RefreshList(Trigger select)
         {
             updating = true;
-            visibleTriggers = Editor.Triggers.Where(MatchesFilter).ToList();
+            visibleTriggers = ListOrder(Editor.Triggers.Where(MatchesFilter)).ToList();
             TriggerList.ItemsSource = visibleTriggers.Select(t => t.Name).ToList();
             updating = false;
             TriggerList.SelectedIndex = select == null ? -1 : visibleTriggers.IndexOf(select);
@@ -166,8 +170,22 @@ namespace MobiusEditor.App
             Event2Panel.IsVisible = hasEvent2;
         }
 
+        /// <summary>Red Alert can hold a second action without running it; an emptied one starts out running again.</summary>
+        private void UpdateAction2Switch()
+        {
+            Trigger t = Selected;
+            bool filled = t != null && !TriggerAction.IsEmpty(t.Action2.ActionType);
+            if (t != null && !filled) t.Action2SwitchedOff = false;
+            Action2RunsCheck.IsVisible = filled && document.Plugin.GameInfo.GameType == GameType.RedAlert && t.EventControl != TriggerMultiStyleType.Linked;
+            bool prior = updating;
+            updating = true;
+            Action2RunsCheck.IsChecked = t?.Action2SwitchedOff != true;
+            updating = prior;
+        }
+
         private void UpdateSummary()
         {
+            UpdateAction2Switch();
             SummaryLabel.Text = Selected == null ? "" : document.Plugin.TriggerSummary(Selected, false, false);
         }
 

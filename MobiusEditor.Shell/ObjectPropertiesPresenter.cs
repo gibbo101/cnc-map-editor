@@ -7,6 +7,7 @@
 // plus sellable/rebuild in Red Alert). NormalizeBuilding applies the fork's invariants
 // after an edit: a building outside the rebuild base can never be non-prebuilt, and a
 // non-prebuilt one belongs to the base house at full strength with nothing attached.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MobiusEditor.Interface;
@@ -58,20 +59,20 @@ namespace MobiusEditor.Shell
                     FillTechno(p, unit.House, unit.Strength, unit.Direction, unit.Trigger);
                     p.Directions = map.UnitDirectionTypes.Select(d => d.Name).ToList();
                     p.MissionVisible = true;
-                    p.Missions = map.MissionTypes.ToList();
+                    p.Missions = map.MissionTypes.Union(new[] { unit.Mission }.Where(m => m != null), StringComparer.OrdinalIgnoreCase).ToList();
                     p.Mission = unit.Mission;
                     p.TriggerEnabled = !unit.Type.IsAircraft;
-                    p.Triggers = Model.Trigger.None.Yield().Concat(map.FilterUnitTriggers().Select(t => t.Name)).ToList();
+                    p.Triggers = Model.Trigger.None.Yield().Concat(NamesWith(map.FilterUnitTriggers(), unit.Trigger)).ToList();
                     break;
                 case Infantry infantry:
                     p.Title = infantry.Type.Name + " (Infantry)";
                     FillTechno(p, infantry.House, infantry.Strength, infantry.Direction, infantry.Trigger);
                     p.Directions = map.UnitDirectionTypes.Select(d => d.Name).ToList();
                     p.MissionVisible = true;
-                    p.Missions = map.MissionTypes.ToList();
+                    p.Missions = map.MissionTypes.Union(new[] { infantry.Mission }.Where(m => m != null), StringComparer.OrdinalIgnoreCase).ToList();
                     p.Mission = infantry.Mission;
                     p.TriggerEnabled = true;
-                    p.Triggers = Model.Trigger.None.Yield().Concat(map.FilterUnitTriggers().Select(t => t.Name)).ToList();
+                    p.Triggers = Model.Trigger.None.Yield().Concat(NamesWith(map.FilterUnitTriggers(), infantry.Trigger)).ToList();
                     break;
                 case Building building:
                     p.Title = building.Type.Name + " (Building)";
@@ -85,7 +86,7 @@ namespace MobiusEditor.Shell
                     p.DirectionEnabled = building.IsPrebuilt;
                     p.Directions = map.BuildingDirectionTypes.Select(d => d.Name).ToList();
                     p.TriggerEnabled = building.IsPrebuilt;
-                    p.Triggers = Model.Trigger.None.Yield().Concat(map.FilterStructureTriggers().Select(t => t.Name)).ToList();
+                    p.Triggers = Model.Trigger.None.Yield().Concat(NamesWith(map.FilterStructureTriggers(), building.Trigger)).ToList();
                     p.BuildingExtrasVisible = plugin.GameInfo.GameType != GameType.SoleSurvivor;
                     p.SellableRebuildVisible = plugin.GameInfo.GameType == GameType.RedAlert;
                     p.BasePriority = building.BasePriority;
@@ -103,6 +104,13 @@ namespace MobiusEditor.Shell
                     break;
             }
             return p;
+        }
+
+        /// <summary>Trigger names in list order, with the attached one among them even if it can't fire from the object.</summary>
+        private static IEnumerable<string> NamesWith(IEnumerable<Trigger> suited, string attached)
+        {
+            return suited.Select(t => t.Name).Concat(new[] { attached }.Where(n => !Model.Trigger.IsEmpty(n)))
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, new ExplorerComparer());
         }
 
         private static void FillTechno(ObjectPropertiesPresentation p, HouseType house, int strength, DirectionType direction, string trigger)
@@ -129,7 +137,7 @@ namespace MobiusEditor.Shell
                 return;
             }
             List<object> order = RebuildOrder(map);
-            int newPriority = System.Math.Max(0, System.Math.Min(order.Count - 1, edited.BasePriority));
+            int newPriority = Math.Max(0, Math.Min(order.Count - 1, edited.BasePriority));
             order.Remove(edited);
             order.Insert(newPriority, edited);
             Renumber(map, order);

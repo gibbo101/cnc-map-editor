@@ -5,8 +5,8 @@
 // not the reserved "None", INI-safe characters, case-insensitively unique). Renames and
 // deletes rewire every referrer through Map.ApplyTriggerNameChanges — placed objects,
 // teamtypes, cell triggers — while other working triggers' action references are rewritten
-// here, as the fork's dialog does. The committed list is sorted, because the save format
-// writes trigger references as indices into list order.
+// here, as the fork's dialog does. The committed list keeps its order, because the game
+// runs triggers in file order.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -95,9 +95,9 @@ namespace MobiusEditor.Model
         /// </summary>
         public void Commit(out Dictionary<object, string> undoReferences, out Dictionary<object, string> redoReferences, out Dictionary<CellTrigger, int> cellTriggerCells)
         {
-            List<Trigger> sorted = working.OrderBy(t => t.Name, new ExplorerComparer()).ToList();
-            plugin.Map.ApplyTriggerNameChanges(renameActions, out undoReferences, out redoReferences, out cellTriggerCells, sorted);
-            plugin.Map.Triggers = sorted;
+            List<Trigger> edited = working.ToList();
+            plugin.Map.ApplyTriggerNameChanges(renameActions, out undoReferences, out redoReferences, out cellTriggerCells, edited);
+            plugin.Map.Triggers = edited;
             plugin.Dirty = true;
             renameActions.Clear();
             addedThisSession.Clear();
@@ -185,7 +185,7 @@ namespace MobiusEditor.Model
         {
             plugin.Map.TeamTypes.Clear();
             plugin.Map.ApplyTeamTypeRenames(renameActions);
-            plugin.Map.TeamTypes.AddRange(working.OrderBy(t => t.Name, new ExplorerComparer()));
+            plugin.Map.TeamTypes.AddRange(working);
             plugin.Dirty = true;
             renameActions.Clear();
             addedThisSession.Clear();

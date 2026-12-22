@@ -26,9 +26,11 @@ namespace MobiusEditor.App
         private List<TeamMission> missionTypes = new List<TeamMission>();
         private TriggerArgPresentation missionArgPresentation;
 
+        private List<TeamType> listedTeams = new List<TeamType>();
+
         public TeamTypeEditor Editor => session.Editor;
-        public TeamType Selected => TeamList.SelectedIndex >= 0 && TeamList.SelectedIndex < Editor.TeamTypes.Count
-            ? Editor.TeamTypes[TeamList.SelectedIndex] : null;
+        public TeamType Selected => TeamList.SelectedIndex >= 0 && TeamList.SelectedIndex < listedTeams.Count
+            ? listedTeams[TeamList.SelectedIndex] : null;
 
         public TeamTypesWindow()
         {
@@ -41,7 +43,7 @@ namespace MobiusEditor.App
             session = document.BeginTeamTypeEdit();
             Map map = document.Map;
             HouseCombo.ItemsSource = map.HouseTypes.Select(h => h.Name).ToList();
-            TriggerCombo.ItemsSource = Trigger.None.Yield().Concat(map.Triggers.Select(t => t.Name)).ToList();
+            TriggerCombo.ItemsSource = Trigger.None.Yield().Concat(map.Triggers.Select(t => t.Name).OrderBy(n => n, new ExplorerComparer())).ToList();
             classTypes = map.TeamTechnoTypes.ToList();
             ClassTypeCombo.ItemsSource = classTypes.Select(t => t.Name).ToList();
             missionTypes = map.TeamMissionTypes.ToList();
@@ -83,7 +85,7 @@ namespace MobiusEditor.App
             OkButton.Click += (s, e) => { session.Commit(); committed = true; Close(); };
             CancelButton.Click += (s, e) => Close();
             Closed += (s, e) => { if (!committed) session.Cancel(); };
-            RefreshList(Editor.TeamTypes.FirstOrDefault());
+            RefreshList(FirstListed());
         }
 
         private bool Ready() => !updating && Selected != null;
@@ -101,7 +103,7 @@ namespace MobiusEditor.App
             if (Selected == null) return;
             Editor.Remove(Selected);
             ErrorLabel.Text = "";
-            RefreshList(Editor.TeamTypes.FirstOrDefault());
+            RefreshList(FirstListed());
         }
 
         private void RenameTeam()
@@ -214,12 +216,15 @@ namespace MobiusEditor.App
             MissionHint.Text = "argument: " + mission.ArgType;
         }
 
+        private TeamType FirstListed() => Editor.TeamTypes.OrderBy(t => t.Name, new ExplorerComparer()).FirstOrDefault();
+
         private void RefreshList(TeamType select)
         {
             updating = true;
-            TeamList.ItemsSource = Editor.TeamTypes.Select(t => t.Name).ToList();
+            listedTeams = Editor.TeamTypes.OrderBy(t => t.Name, new ExplorerComparer()).ToList();
+            TeamList.ItemsSource = listedTeams.Select(t => t.Name).ToList();
             updating = false;
-            TeamList.SelectedIndex = select == null ? -1 : Editor.TeamTypes.ToList().IndexOf(select);
+            TeamList.SelectedIndex = select == null ? -1 : listedTeams.IndexOf(select);
             RefreshDetail();
         }
 

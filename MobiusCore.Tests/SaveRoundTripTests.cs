@@ -80,6 +80,62 @@ namespace MobiusCore.Tests
             return System.Text.Encoding.Latin1.GetBytes(text);
         }
 
+        private static readonly string[] HouseLimits = { "TechLevel", "MaxBuilding", "MaxInfantry", "MaxUnit", "MaxVessel" };
+
+        /// <summary>The Mono editor gives houses limits the map never set, sorts scripts by name and switches every second action on; ours writes these as the map had them.</summary>
+        private static byte[] WithTheMapsOwnScripts(byte[] oracle, string mapPath)
+        {
+            INI input = ReadIni(mapPath);
+            string[] lines = System.Text.Encoding.Latin1.GetString(oracle).Split("\r\n");
+            Dictionary<string, List<string>> sections = new Dictionary<string, List<string>>();
+            List<List<string>> order = new List<List<string>> { new List<string>() };
+            foreach (string line in lines)
+            {
+                if (line.StartsWith("[")) { order.Add(new List<string>()); sections[line.Trim('[', ']')] = order[^1]; }
+                order[^1].Add(line);
+            }
+            // A map without [Ukraine] may use its obsolete name, [Italy]; a save writes the modern one.
+            IEnumerable<INISection> Given(string name) => new[] { name, name == "Ukraine" ? "Italy" : name }.Select(n => input[n]).Where(g => g != null);
+            foreach ((string name, List<string> section) in sections)
+            {
+                section.RemoveAll(l => HouseLimits.Any(k => l.StartsWith(k + "=")) && !Given(name).Any(g => g.Keys.Contains(l.Split('=')[0])));
+            }
+            string[] Names(IEnumerable<string> section) => section.Where(l => l.Contains('=')).Select(l => l.Split('=')[0]).ToArray();
+            string[] Own(string section) => input[section]?.Select(k => k.Key).ToArray() ?? Array.Empty<string>();
+            string[] sortedTriggers = sections.TryGetValue("Trigs", out List<string> trigs) ? Names(trigs) : Array.Empty<string>();
+            string[] sortedTeams = sections.TryGetValue("TeamTypes", out List<string> teams) ? Names(teams) : Array.Empty<string>();
+            string[] ownTriggers = Own("Trigs"), ownTeams = Own("TeamTypes");
+            void Rewrite(List<string> section, string[] own, Action<string, string[]> edit)
+            {
+                Dictionary<string, string> rows = section.Where(l => l.Contains('=')).ToDictionary(l => l.Split('=')[0]);
+                Assert.Equal(rows.Keys.OrderBy(k => k), own.OrderBy(k => k));
+                int first = section.FindIndex(l => l.Contains('='));
+                for (int i = 0; i < own.Length; ++i)
+                {
+                    string[] tokens = rows[own[i]].Split('=')[1].Split(',');
+                    edit(own[i], tokens);
+                    section[first + i] = own[i] + "=" + string.Join(",", tokens);
+                }
+            }
+            void Move(string[] tokens, int at, string[] from, string[] to, int type = -1)
+            {
+                if (type >= 0 && tokens[type] == "0") return;
+                int index = int.Parse(tokens[at]);
+                if (index >= 0 && index < from.Length) tokens[at] = Array.IndexOf(to, from[index]).ToString();
+            }
+            if (ownTriggers.Length > 0)
+            {
+                Rewrite(trigs, ownTriggers, (name, tokens) =>
+                {
+                    foreach (int type in new[] { 4, 7, 10, 14 }) Move(tokens, type + 1, sortedTeams, ownTeams, type);
+                    foreach (int type in new[] { 10, 14 }) Move(tokens, type + 2, sortedTriggers, ownTriggers, type);
+                    if (tokens[14] != "0") tokens[3] = input["Trigs"][name].Split(',')[3];
+                });
+            }
+            if (ownTeams.Length > 0) Rewrite(teams, ownTeams, (name, tokens) => Move(tokens, 6, sortedTriggers, ownTriggers));
+            return System.Text.Encoding.Latin1.GetBytes(string.Join("\r\n", order.SelectMany(l => l)));
+        }
+
         // The Mono editor drops overlays that lie under a structure; ours keeps them as the map had them.
         private static readonly HashSet<string> OverlaysUnderStructures = new HashSet<string>
         {
@@ -100,9 +156,10 @@ namespace MobiusCore.Tests
             return ini;
         }
 
-        private static void AssertSameButForKeptOverlays(string mapPath, string oraclePath, string outPath)
+        private static void AssertSameButForKeptOverlays(string mapPath, byte[] expected, string outPath)
         {
-            INI input = ReadIni(mapPath), oracle = ReadIni(oraclePath), saved = ReadIni(outPath);
+            INI input = ReadIni(mapPath), oracle = new INI(), saved = ReadIni(outPath);
+            oracle.Parse(System.Text.Encoding.Latin1.GetString(expected));
             byte[] had = Overlay(input), dropped = Overlay(oracle), kept = Overlay(saved);
             int[] differing = Enumerable.Range(0, kept.Length).Where(i => kept[i] != dropped[i]).ToArray();
             Assert.NotEmpty(differing);
@@ -138,12 +195,13 @@ namespace MobiusCore.Tests
             string outPath = TestPaths.Output(Path.Combine("saves", mapName));
             Directory.CreateDirectory(Path.GetDirectoryName(outPath));
             plugin.Save(outPath, FileType.INI);
+            byte[] expected = WithTheMapsOwnScripts(WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), mapPath);
             if (OverlaysUnderStructures.Contains(mapName))
             {
-                AssertSameButForKeptOverlays(mapPath, oraclePath, outPath);
+                AssertSameButForKeptOverlays(mapPath, expected, outPath);
                 return;
             }
-            byte[] expected = WithExpectedDifferences(File.ReadAllBytes(oraclePath), mapName), actual = WithoutKeptTerrain(File.ReadAllBytes(outPath), plugin.Map, mapName);
+            byte[] actual = WithoutKeptTerrain(File.ReadAllBytes(outPath), plugin.Map, mapName);
             if (!expected.SequenceEqual(actual))
             {
                 string[] e = System.Text.Encoding.Latin1.GetString(expected).Split("\r\n"), a = System.Text.Encoding.Latin1.GetString(actual).Split("\r\n");

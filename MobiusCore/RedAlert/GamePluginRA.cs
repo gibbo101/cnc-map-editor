@@ -900,13 +900,10 @@ namespace MobiusEditor.RedAlert
             LoadBriefing(ini, errors, ref modified);
             LoadHouses(ini, errors, ref modified);
             LinkTriggersAndTeams(triggers, teamTypes, checkUnitTrigs, errors, ref modified);
-            // Now they are linked, triggers and tamtypes can be sorted.
-            ExplorerComparer comparer = new ExplorerComparer();
             // Apply teamtypes.
             Map.TeamTypes.Clear();
-            Map.TeamTypes.AddRange(teamTypes.OrderBy(t => t.Name, comparer));
+            Map.TeamTypes.AddRange(teamTypes);
             UpdateBasePlayerHouse();
-            triggers.Sort((x, y) => comparer.Compare(x.Name, y.Name));
             ClearUnusedTriggerArguments(triggers);
             CheckTriggersGlobals(triggers, teamTypes, errors, ref modified, player);
             // Apply triggers in a way that won't trigger the notifications.
@@ -1386,6 +1383,8 @@ namespace MobiusEditor.RedAlert
                     trigger.Action2.Team = tokens[15];
                     trigger.Action2.Trigger = tokens[16];
                     trigger.Action2.Data = Int64.Parse(tokens[17]);
+                    trigger.Action2SwitchedOff = trigger.EventControl != TriggerMultiStyleType.Linked
+                        && !TriggerAction.IsEmpty(trigger.Action2.ActionType) && tokens[3].Trim() == ((int)TriggerMultiStyleType.Only).ToString();
                     // Fix up data caused by union usage in the legacy game
                     fixEvent(trigger.Event1, kvp.Key, 1);
                     fixEvent(trigger.Event2, kvp.Key, 2);
@@ -1770,8 +1769,8 @@ namespace MobiusEditor.RedAlert
                 }
                 if (FilterTheaterObjects && !smudgeType.ExistsInTheater)
                 {
-                    errors.Add(String.Format("Smudge '{0}' is not available in the set theater; skipping.", smudgeType.Name));
-                    modified = true;
+                    errors.Add(String.Format("Smudge '{0}' is not available in the set theater; kept in the file but not shown on the map.", smudgeType.Name));
+                    Map.UnknownEntries.Add(new UnknownEntry("SMUDGE", kvp.Key, kvp.Value, "not in this theater", true));
                     continue;
                 }
                 if (badCrater)
@@ -1898,12 +1897,12 @@ namespace MobiusEditor.RedAlert
                 }
                 if (newUnit.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(unitType);
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Unit '{0}' on cell {1} references {2} orders '{3}'; changing to '{4}'.",
-                        newUnit.Type.Name, cell, reason, badOrder ?? tokens[5], deforders));
-                    newUnit.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    newUnit.Mission = knownOrder ?? Map.GetDefaultMission(unitType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Unit '{0}' on cell {1} has unsupported orders '{2}'; kept as they are."
+                            : "Unit '{0}' on cell {1} references unknown orders '{2}'; changing to '{3}'.",
+                        newUnit.Type.Name, cell, tokens[5], newUnit.Mission));
                 }
                 if (!Map.Technos.Add(cell, newUnit))
                 {
@@ -1937,15 +1936,14 @@ namespace MobiusEditor.RedAlert
                 }
                 if (!caseTrigs.ContainsKey(tokens[6]))
                 {
-                    errors.Add(String.Format("Unit '{0}' on cell {1} links to unknown trigger '{1}'; clearing trigger.", unitType.Name, cell, tokens[6]));
+                    errors.Add(String.Format("Unit '{0}' on cell {1} links to unknown trigger '{2}'; clearing trigger.", unitType.Name, cell, tokens[6]));
                     modified = true;
                     newUnit.Trigger = Trigger.None;
                 }
                 else if (!checkUnitTrigs.Contains(tokens[6]))
                 {
-                    errors.Add(String.Format("Unit '{0}' on cell {1} links to trigger '{1}' which does not contain an event or action applicable to units; clearing trigger.", unitType.Name, cell, tokens[6]));
-                    modified = true;
-                    newUnit.Trigger = Trigger.None;
+                    errors.Add(String.Format("Unit '{0}' on cell {1} links to trigger '{2}' which does not contain an event or action applicable to units; kept as it is.", unitType.Name, cell, tokens[6]));
+                    newUnit.Trigger = caseTrigs[tokens[6]];
                 }
                 else
                 {
@@ -2066,12 +2064,12 @@ namespace MobiusEditor.RedAlert
                 }
                 if (newAir.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(aircraftType);
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Aircraft '{0}' on cell {1} references {2} orders '{3}'; changing to '{4}'.",
-                        newAir.Type.Name, cell, reason, badOrder ?? tokens[5], deforders));
-                    newAir.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    newAir.Mission = knownOrder ?? Map.GetDefaultMission(aircraftType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Aircraft '{0}' on cell {1} has unsupported orders '{2}'; kept as they are."
+                            : "Aircraft '{0}' on cell {1} references unknown orders '{2}'; changing to '{3}'.",
+                        newAir.Type.Name, cell, tokens[5], newAir.Mission));
                 }
                 if (!Map.Technos.Add(cell, newAir))
                 {
@@ -2202,12 +2200,12 @@ namespace MobiusEditor.RedAlert
                 }
                 if (newShip.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(vesselType);
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Ship '{0}' on cell {1} references {2} orders '{3}'; changing to '{4}'.",
-                        newShip.Type.Name, cell, reason, badOrder ?? tokens[5], deforders));
-                    newShip.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    newShip.Mission = knownOrder ?? Map.GetDefaultMission(vesselType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Ship '{0}' on cell {1} has unsupported orders '{2}'; kept as they are."
+                            : "Ship '{0}' on cell {1} references unknown orders '{2}'; changing to '{3}'.",
+                        newShip.Type.Name, cell, tokens[5], newShip.Mission));
                 }
                 if (!Map.Technos.Add(cell, newShip))
                 {
@@ -2247,9 +2245,8 @@ namespace MobiusEditor.RedAlert
                 }
                 else if (!checkUnitTrigs.Contains(tokens[6]))
                 {
-                    errors.Add(String.Format("Ship '{0}' on cell {1} links to trigger '{2}' which does not contain an event or action applicable to ships; clearing trigger.", vesselType.Name, cell, tokens[6]));
-                    modified = true;
-                    newShip.Trigger = Trigger.None;
+                    errors.Add(String.Format("Ship '{0}' on cell {1} links to trigger '{2}' which does not contain an event or action applicable to ships; kept as it is.", vesselType.Name, cell, tokens[6]));
+                    newShip.Trigger = caseTrigs[tokens[6]];
                 }
                 else
                 {
@@ -2391,9 +2388,8 @@ namespace MobiusEditor.RedAlert
                 }
                 else if (!checkUnitTrigs.Contains(tokens[7]))
                 {
-                    errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} links to trigger '{3}' which does not contain an event or action applicable to infantry; clearing trigger.", infantryType.Name, cell, stoppingPos, tokens[7]));
-                    modified = true;
-                    tokens[7] = Trigger.None;
+                    errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} links to trigger '{3}' which does not contain an event or action applicable to infantry; kept as it is.", infantryType.Name, cell, stoppingPos, tokens[7]));
+                    tokens[7] = caseTrigs[tokens[7]];
                 }
                 else
                 {
@@ -2428,12 +2424,12 @@ namespace MobiusEditor.RedAlert
                 }
                 if (inf.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(infantryType);
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} references {3} orders '{4}'; changing to '{5}'.",
-                        inf.Type.Name, cell, stoppingPos, reason, badOrder ?? tokens[5], deforders));
-                    inf.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    inf.Mission = knownOrder ?? Map.GetDefaultMission(infantryType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Infantry '{0}' on cell {1}, sub-position {2} has unsupported orders '{3}'; kept as they are."
+                            : "Infantry '{0}' on cell {1}, sub-position {2} references unknown orders '{3}'; changing to '{4}'.",
+                        inf.Type.Name, cell, stoppingPos, tokens[5], inf.Mission));
                 }
             }
         }
@@ -2568,10 +2564,9 @@ namespace MobiusEditor.RedAlert
                 }
                 else if (!checkStrcTrigs.Contains(tokens[5]))
                 {
-                    errors.Add(String.Format("Structure '{0}' on cell {1} links to trigger '{2}' which does not contain an event or action applicable to structures; clearing trigger.",
+                    errors.Add(String.Format("Structure '{0}' on cell {1} links to trigger '{2}' which does not contain an event or action applicable to structures; kept as it is.",
                         buildingType.Name, cell, tokens[5]));
-                    modified = true;
-                    newBld.Trigger = Trigger.None;
+                    newBld.Trigger = caseTrigs[tokens[5]];
                 }
                 else
                 {
@@ -3063,8 +3058,9 @@ namespace MobiusEditor.RedAlert
         private INISection ParseHouseSection(INI ini, House house, string section, Dictionary<string, string> correctedEdges, string defaultEdge, List<string> errors, ref bool modified)
         {
             List<(string, string)> newErrors = new List<(string, string)>();
-            house.HasTechLevel = ini.Sections[section]?.Keys.Contains("TechLevel") ?? true;
+            HashSet<string> given = ini.Sections[section]?.Select(l => l.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
             INISection houseSection = INITools.ParseAndLeaveRemainder(ini, section, house, new MapContext(Map, true), newErrors);
+            house.SetGivenLimits(limit => given == null || given.Contains(limit));
             if (newErrors.Count > 0)
             {
                 modified = true;
@@ -3097,14 +3093,9 @@ namespace MobiusEditor.RedAlert
                 string trigName = indexToName(triggers, teamType.Trigger, Trigger.None);
                 if (!checkUnitTrigs.Contains(trigName))
                 {
-                    errors.Add(String.Format("Team Type '{0}' links to trigger '{1}' which does not contain an event or action applicable to units; clearing trigger.", teamType.Name, trigName));
-                    modified = true;
-                    teamType.Trigger = Trigger.None;
+                    errors.Add(String.Format("Team Type '{0}' links to trigger '{1}' which does not contain an event or action applicable to units; kept as it is.", teamType.Name, trigName));
                 }
-                else
-                {
-                    teamType.Trigger = trigName;
-                }
+                teamType.Trigger = trigName;
             }
             foreach (Trigger trigger in triggers)
             {
@@ -3118,8 +3109,7 @@ namespace MobiusEditor.RedAlert
         }
 
         /// <summary>
-        /// Checks the globals used in triggers and teamtypes, and if any out-of-range values are used,
-        /// attempts to find unused ones, and substitutes all usages of these illegal values by unused ones.
+        /// Checks the triggers, and reports any out-of-range globals used in triggers and teamtypes.
         /// </summary>
         /// <param name="triggers">List of all read triggers</param>
         /// <param name="teamTypes">List of all read team types</param>
@@ -3127,21 +3117,12 @@ namespace MobiusEditor.RedAlert
         /// <param name="modified">Returns true if any fixes were made.</param>
         private void CheckTriggersGlobals(List<Trigger> triggers, List<TeamType> teamTypes, List<string> errors, ref bool modified, HouseType defaultHouse)
         {
-            // Keep track of corrected globals.
-            List<int> availableGlobals;
-            Dictionary<long, int> fixedGlobals = new Dictionary<long, int>();
-            HashSet<int> teamGlobals = GetTeamGlobals(teamTypes);
-            bool wasFixed;
-            errors.AddRange(CheckTriggers(triggers, true, true, false, out _, true, out wasFixed, teamGlobals, out availableGlobals, ref fixedGlobals, defaultHouse));
+            errors.AddRange(CheckTriggers(triggers, true, true, false, out _, true, out bool wasFixed, defaultHouse));
             if (wasFixed)
             {
                 modified = true;
             }
-            errors.AddRange(FixTeamTypeGlobals(Map.TeamTypes, availableGlobals, fixedGlobals, out wasFixed));
-            if (wasFixed)
-            {
-                modified = true;
-            }
+            errors.AddRange(CheckTeamTypeGlobals(teamTypes));
         }
 
         private bool CheckSwitchToSolo(bool tryCheckSoloMission, bool dontReportSwitch, List<Trigger> triggers, bool wasSolo, HouseType player, List<string> errors)
@@ -4174,7 +4155,7 @@ namespace MobiusEditor.RedAlert
                 }
 
                 int action2TypeIndex = nameToIndex(Map.ActionTypes, trigger.Action2.ActionType);
-                TriggerMultiStyleType actionControl = (action2TypeIndex > 0) ? TriggerMultiStyleType.And : TriggerMultiStyleType.Only;
+                TriggerMultiStyleType actionControl = (action2TypeIndex > 0 && !trigger.Action2SwitchedOff) ? TriggerMultiStyleType.And : TriggerMultiStyleType.Only;
 
                 List<string> tokens = new List<string>
                 {
@@ -4224,9 +4205,9 @@ namespace MobiusEditor.RedAlert
                 bool enabled = house.Enabled;
                 string name = gameHouse.Type.Name;
                 INISection houseSection = INITools.FillAndReAdd(ini, gameHouse.Type.Name, gameHouse, new MapContext(Map, false), enabled);
-                if (houseSection != null && !gameHouse.HasTechLevel)
+                foreach (string limit in gameHouse.LimitsLeftToTheGame())
                 {
-                    houseSection.Remove("TechLevel");
+                    houseSection?.Remove(limit);
                 }
                 // Current house is not in its own alliances list. Fix that.
                 if (houseSection != null && !gameHouse.Allies.Contains(gameHouse.Type.ID))
@@ -5096,27 +5077,18 @@ namespace MobiusEditor.RedAlert
 
         public IEnumerable<string> CheckTriggers(IEnumerable<Trigger> triggers, bool includeExternalData, bool prefixNames, bool fatalOnly, out bool fatal, bool fix, out bool wasFixed)
         {
-            Dictionary<long, int> fixedGlobals = new Dictionary<long, int>();
             string setHouse = this.Map.BasicSection.Player;
             HouseType house = String.IsNullOrEmpty(setHouse) ? null : Map.HouseTypes.Where(h => h.Equals(setHouse)).FirstOrDefault();
-            return CheckTriggers(triggers, includeExternalData, prefixNames, fatalOnly, out fatal, fix, out wasFixed, null, out _, ref fixedGlobals, house);
+            return CheckTriggers(triggers, includeExternalData, prefixNames, fatalOnly, out fatal, fix, out wasFixed, house);
         }
 
         public IEnumerable<string> CheckTriggers(IEnumerable<Trigger> triggers, bool includeExternalData, bool prefixNames, bool fatalOnly, out bool fatal, bool fix,
-            out bool wasFixed, HashSet<int> teamGlobals, out List<int> availableGlobals, ref Dictionary<long, int> fixedGlobals, HouseType defaultHouse)
+            out bool wasFixed, HouseType defaultHouse)
         {
             fatal = false;
             wasFixed = false;
             List<string> curErrors = new List<string>();
             List<string> errors = new List<string>();
-            HashSet<int> checkedGlobals = new HashSet<int>();
-            HashSet<int> alteredGlobals = new HashSet<int>();
-            GetUsagesInTriggers(triggers, checkedGlobals, alteredGlobals, null);
-            availableGlobals = !fix ? new List<int>() : Enumerable.Range(0, 30).Where(n => !checkedGlobals.Contains(n) && !alteredGlobals.Contains(n)).ToList();
-            if (teamGlobals != null)
-            {
-                availableGlobals = availableGlobals.Where(n => !teamGlobals.Contains(n)).ToList();
-            }
             foreach (Trigger trigger in triggers)
             {
                 string trigName = trigger.Name;
@@ -5128,8 +5100,8 @@ namespace MobiusEditor.RedAlert
                 CheckEventHouse(prefix, false, trigger.Event1, curErrors, 1, ref fatal, fatalOnly, fix, ref wasFixed);
                 CheckEventHouse(prefix, trigger.UsesEvent2, trigger.Event2, curErrors, 2, ref fatal, fatalOnly, fix, ref wasFixed);
                 // globals checks are only for ini read, really.
-                CheckEventGlobals(prefix, false, trigger.Event1, curErrors, 1, ref fatal, fatalOnly, fix, ref wasFixed, availableGlobals, fixedGlobals);
-                CheckEventGlobals(prefix, trigger.UsesEvent2, trigger.Event2, curErrors, 2, ref fatal, fatalOnly, fix, ref wasFixed, availableGlobals, fixedGlobals);
+                CheckEventGlobals(prefix, false, trigger.Event1, curErrors, 1, fatalOnly);
+                CheckEventGlobals(prefix, trigger.UsesEvent2, trigger.Event2, curErrors, 2, fatalOnly);
                 CheckEventTeam(prefix, false, trigger.Event1, curErrors, 1, ref fatal, fatalOnly);
                 CheckEventTeam(prefix, trigger.UsesEvent2, trigger.Event2, curErrors, 2, ref fatal, fatalOnly);
                 // Actions
@@ -5138,8 +5110,8 @@ namespace MobiusEditor.RedAlert
                 CheckActionText(prefix, false, trigger.Action1, curErrors, 1, ref fatal, fatalOnly, fix, ref wasFixed);
                 CheckActionText(prefix, trigger.UsesEvent2, trigger.Action2, curErrors, 2, ref fatal, fatalOnly, fix, ref wasFixed);
                 // globals checks are only for ini read, really.
-                CheckActionGlobals(prefix, false, trigger.Action1, curErrors, 1, ref fatal, fatalOnly, fix, ref wasFixed, availableGlobals, fixedGlobals);
-                CheckActionGlobals(prefix, trigger.UsesEvent2, trigger.Action2, curErrors, 2, ref fatal, fatalOnly, fix, ref wasFixed, availableGlobals, fixedGlobals);
+                CheckActionGlobals(prefix, false, trigger.Action1, curErrors, 1, fatalOnly);
+                CheckActionGlobals(prefix, trigger.UsesEvent2, trigger.Action2, curErrors, 2, fatalOnly);
                 CheckActionTeam(prefix, false, trigger.Action1, curErrors, 1, ref fatal, fatalOnly);
                 CheckActionTeam(prefix, trigger.UsesEvent2, trigger.Action2, curErrors, 2, ref fatal, fatalOnly);
                 CheckActionTrigger(prefix, false, trigger.Action1, curErrors, 1, ref fatal, fatalOnly);
@@ -5183,10 +5155,8 @@ namespace MobiusEditor.RedAlert
             return usedGlobals;
         }
 
-        private IEnumerable<string> FixTeamTypeGlobals(IEnumerable<TeamType> teamTypes, List<int> availableGlobals, Dictionary<long, int> fixedGlobals, out bool wasFixed)
+        private IEnumerable<string> CheckTeamTypeGlobals(IEnumerable<TeamType> teamTypes)
         {
-            List<string> errors = new List<string>();
-            wasFixed = false;
             foreach (TeamType team in teamTypes)
             {
                 for (int i = 0; i < team.Missions.Count; ++i)
@@ -5194,27 +5164,11 @@ namespace MobiusEditor.RedAlert
                     TeamTypeMission ttm = team.Missions[i];
                     if (ttm.Mission.Mission == TeamMissionTypes.SetGlobal.Mission && (ttm.Argument < 0 || ttm.Argument > Constants.HighestGlobal))
                     {
-                        string error = String.Format("Team Type \"{0}\", orders index {1} has an illegal global value \"{2}\": Globals only go from 0 to {3}.",
+                        yield return String.Format("Team Type \"{0}\", orders index {1} has an illegal global value \"{2}\": Globals only go from 0 to {3}.",
                             team.Name, i + 1, ttm.Argument, Constants.HighestGlobal);
-                        int fixedVal = -1;
-                        if (fixedGlobals != null && fixedGlobals.TryGetValue(ttm.Argument, out int fixVal))
-                        {
-                            fixedVal = fixVal;
-                        }
-                        else if (availableGlobals != null && availableGlobals.Count > 0)
-                        {
-                            fixedVal = availableGlobals[0];
-                            availableGlobals.RemoveAt(0);
-                            fixedGlobals.Add(ttm.Argument, fixedVal);
-                        }
-                        ttm.Argument = fixedVal == -1 ? ttm.Argument.Restrict(0, Constants.HighestGlobal) : fixedVal;
-                        wasFixed = true;
-                        error += fixedVal == -1 ? (" Fixed to \"" + ttm.Argument + "\".") : (" Fixed to available global \"" + fixedVal + "\".");
-                        errors.Add(error);
                     }
                 }
             }
-            return errors;
         }
 
         private void CheckTriggerHouse(string prefix, Trigger trigger, List<string> errors, ref bool fatal, bool fatalOnly,
@@ -5342,7 +5296,7 @@ namespace MobiusEditor.RedAlert
             }
         }
 
-        private void CheckEventGlobals(string prefix, bool skipCheck, TriggerEvent evnt, List<string> errors, int nr, ref bool fatal, bool fatalOnly, bool fix, ref bool wasFixed, List<int> availableGlobals, Dictionary<long,int> fixedGlobals)
+        private void CheckEventGlobals(string prefix, bool skipCheck, TriggerEvent evnt, List<string> errors, int nr, bool fatalOnly)
         {
             if (skipCheck || fatalOnly)
             {
@@ -5356,23 +5310,6 @@ namespace MobiusEditor.RedAlert
                     {
                         string error = String.Format("{0}Event \"{1}\" has an illegal global value \"{2}\": Globals only go from 0 to {3}.",
                             prefix, nr, evnt.Data, Constants.HighestGlobal);
-                        if (fix)
-                        {
-                            int fixedVal = -1;
-                            if (fixedGlobals.TryGetValue(evnt.Data, out int fixVal))
-                            {
-                                fixedVal = fixVal;
-                            }
-                            else if (availableGlobals.Count > 0)
-                            {
-                                fixedVal = availableGlobals[0];
-                                availableGlobals.RemoveAt(0);
-                                fixedGlobals.Add(evnt.Data, fixedVal);
-                            }
-                            evnt.Data = fixedVal == -1 ? evnt.Data.Restrict(0, Constants.HighestGlobal) : fixedVal;
-                            wasFixed = true;
-                            error += fixedVal == -1 ? (" Fixed to \"" + evnt.Data + "\".") : (" Fixed to available global \"" + evnt.Data + "\".");
-                        }
                         errors.Add(error);
                     }
                     break;
@@ -5489,7 +5426,7 @@ namespace MobiusEditor.RedAlert
             }
         }
 
-        private void CheckActionGlobals(string prefix, bool skipCheck, TriggerAction action, List<string> errors, int nr, ref bool fatal, bool fatalOnly, bool fix, ref bool wasFixed, List<int> availableGlobals, Dictionary<long, int> globalFixes)
+        private void CheckActionGlobals(string prefix, bool skipCheck, TriggerAction action, List<string> errors, int nr, bool fatalOnly)
         {
             if (skipCheck || fatalOnly)
             {
@@ -5503,23 +5440,6 @@ namespace MobiusEditor.RedAlert
                     {
                         string error = String.Format("{0}Action \"{1}\" has an illegal global value \"{2}\": Globals only go from 0 to {3}.",
                             prefix, nr, action.Data, Constants.HighestGlobal);
-                        if (fix)
-                        {
-                            int fixedVal = -1;
-                            if (globalFixes.TryGetValue(action.Data, out int fixVal))
-                            {
-                                fixedVal = fixVal;
-                            }
-                            else if (availableGlobals.Count > 0)
-                            {
-                                fixedVal = availableGlobals[0];
-                                availableGlobals.RemoveAt(0);
-                                globalFixes.Add(action.Data, fixedVal);
-                            }
-                            action.Data = fixedVal == -1 ? action.Data.Restrict(0, Constants.HighestGlobal) : fixedVal;
-                            wasFixed = true;
-                            error += fixedVal == -1 ? (" Fixed to \"" + action.Data + "\".") : (" Fixed to available global \"" + action.Data + "\".");
-                        }
                         errors.Add(error);
                     }
                     break;
@@ -5629,6 +5549,7 @@ namespace MobiusEditor.RedAlert
             if (trigger.EventControl != TriggerMultiStyleType.Linked
                 && !TriggerAction.None.Equals(act2, StringComparison.OrdinalIgnoreCase))
             {
+                act2 += trigger.Action2SwitchedOff ? " (switched off)" : String.Empty;
                 act1 = withLineBreaks ? (act1 + "\n  → " + act2) : (act1 + " + " + act2);
             }
             string evtControl = String.Format(evtControlFormat, evt1, evt2, act1, act2);

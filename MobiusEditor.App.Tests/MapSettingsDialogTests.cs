@@ -35,6 +35,21 @@ namespace MobiusEditor.App.Tests
         private static RA.House House(MainWindow window, string name) => (RA.House)window.Document.Map.Houses.First(h => h.Type.Name == name);
 
         [AvaloniaFact]
+        public void AnAllianceWithAWholeSideSurvivesOk()
+        {
+            MainWindow window = Open();
+            RA.House spain = House(window, "Spain");
+            MobiusEditor.Model.AlliesMask allies = spain.Allies;
+            allies.Set(RA.HouseTypes.Allies.ID);
+            spain.Allies = allies;
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(dialog.FindControl<StackPanel>("AlliesPanel").Children.OfType<CheckBox>().Single(c => (string)c.Content == "Allies").IsChecked);
+            Click(dialog, "OkButton");
+            Assert.Equal(allies.Value, House(window, "Spain").Allies.Value);
+        }
+
+        [AvaloniaFact]
         public void HouseThemeMovieAndFlagEditsCommitAsOneUndoStep()
         {
             MainWindow window = Open();

@@ -13,8 +13,7 @@ namespace MobiusCore.Tests
     /// invariant ladder matches the fork (non-empty, game's length cap, not the reserved
     /// "None", INI-safe characters, case-insensitively unique). Renames and deletes rewire
     /// every referrer — cell triggers, placed objects, teamtypes, other triggers' actions —
-    /// and the committed list is sorted, because the save format writes references as
-    /// indices into list order.
+    /// and the committed list keeps its order, because the game runs triggers in file order.
     /// </summary>
     public class TriggerEditorTests
     {
@@ -107,7 +106,7 @@ namespace MobiusCore.Tests
         }
 
         [Fact]
-        public void CommitSortsTheListBecauseSavesWriteIndices()
+        public void CommitKeepsTheOrderTheGameRunsTriggersIn()
         {
             IGamePlugin plugin = Load();
             TriggerEditor editor = TriggerEditor.Begin(plugin);
@@ -115,7 +114,7 @@ namespace MobiusCore.Tests
             editor.TryRename(editor.Add(), "aaa");
             editor.Commit();
             var names = plugin.Map.Triggers.Select(t => t.Name).ToList();
-            Assert.True(names.IndexOf("aaa") < names.IndexOf("zzz"));
+            Assert.Equal(new[] { "zzz", "aaa" }, names.TakeLast(2));
         }
 
         [Fact]

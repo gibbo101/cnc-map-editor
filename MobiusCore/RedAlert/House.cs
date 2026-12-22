@@ -13,7 +13,9 @@
 // GNU General Public License along with permitted additional restrictions
 // with this program. If not, see https://github.com/electronicarts/CnC_Remastered_Collection
 using MobiusEditor.Utility;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 
 namespace MobiusEditor.RedAlert
 {
@@ -33,9 +35,22 @@ namespace MobiusEditor.RedAlert
         [DefaultValue(99)]
         public int TechLevel { get; set; }
 
-        /// <summary>False when the map leaves TechLevel out, so the game uses the scenario number; a save then leaves it out too.</summary>
-        [NonSerializedINIKey]
-        public bool HasTechLevel { get; set; } = true;
+        private Dictionary<string, int> Limits => new Dictionary<string, int>
+        {
+            [nameof(TechLevel)] = TechLevel,
+            [nameof(MaxBuilding)] = MaxBuilding,
+            [nameof(MaxUnit)] = MaxUnit,
+            [nameof(MaxInfantry)] = MaxInfantry,
+            [nameof(MaxVessel)] = MaxVessel,
+        };
+
+        private Dictionary<string, int> unsetLimits = new Dictionary<string, int>();
+
+        /// <summary>Records which limits the map gives itself; the game picks the others.</summary>
+        public void SetGivenLimits(System.Func<string, bool> isGiven) => unsetLimits = Limits.Where(l => !isGiven(l.Key)).ToDictionary(l => l.Key, l => l.Value);
+
+        /// <summary>The limits left to the game, which a save leaves out; changing one makes it the map's own.</summary>
+        public IEnumerable<string> LimitsLeftToTheGame() => Limits.Where(l => unsetLimits.TryGetValue(l.Key, out int unset) && unset == l.Value).Select(l => l.Key);
 
         [DefaultValue(0)]
         public int IQ { get; set; }
