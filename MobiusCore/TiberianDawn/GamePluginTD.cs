@@ -1070,9 +1070,6 @@ namespace MobiusEditor.TiberianDawn
             Map.TeamTypes.AddRange(teamTypes);
             List<Trigger> triggers = LoadTriggers(ini, errors, ref modified);
             LoadSmudge(ini, errors, ref modified);
-            // Sort
-            ExplorerComparer comparer = new ExplorerComparer();
-            triggers.Sort((x, y) => comparer.Compare(x.Name, y.Name));
             Dictionary<string, string> caseTrigs = Trigger.None.Yield().Concat(triggers.Select(t => t.Name)).ToDictionary(t => t, StringComparer.OrdinalIgnoreCase);
             HashSet<string> checkUnitTrigs = Trigger.None.Yield().Concat(Map.FilterUnitTriggers(triggers).Select(t => t.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             LoadInfantry(ini, skipSoleStuff, caseTrigs, checkUnitTrigs, errors, ref modified);
@@ -1100,7 +1097,6 @@ namespace MobiusEditor.TiberianDawn
             // Won't trigger the notifications.
             Map.Triggers.Clear();
             Map.Triggers.AddRange(triggers);
-            Map.TeamTypes.Sort((x, y) => comparer.Compare(x.Name, y.Name));
             if (!forSole)
             {
                 errors.AddRange(UpdateHouseRules(ini, Map, null));
@@ -3460,7 +3456,7 @@ namespace MobiusEditor.TiberianDawn
                 return null;
             }
             INISection teamTypesSection = ini.Sections.Add("TeamTypes");
-            foreach (TeamType teamType in Map.TeamTypes.OrderBy(t => t.Name.ToUpperInvariant()))
+            foreach (TeamType teamType in Map.TeamTypes)
             {
                 string[] classes = teamType.Classes
                     .Select(c => String.Format("{0}:{1}", c.Type.Name.ToUpperInvariant(), c.Count))
@@ -3499,7 +3495,7 @@ namespace MobiusEditor.TiberianDawn
                 return null;
             }
             INISection triggersSection = ini.Sections.Add("Triggers");
-            foreach (Trigger trigger in Map.Triggers.OrderBy(t => t.Name.ToUpperInvariant()))
+            foreach (Trigger trigger in Map.Triggers)
             {
                 if (String.IsNullOrEmpty(trigger.Name))
                 {
@@ -3937,11 +3933,12 @@ namespace MobiusEditor.TiberianDawn
                 && Map.Metrics.GetLocation(w.Cell.Value, out Point pt) && !Map.Bounds.Contains(pt));
             if (Globals.EnforceObjectMaximums)
             {
-                int numAircraft = Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsAircraft).Count();
-                int numBuildings = Map.Buildings.OfType<Building>().Where(x => x.Occupier.IsPrebuilt).Count();
-                int numInfantry = Map.Technos.OfType<InfantryGroup>().Sum(item => item.Occupier.Infantry.Count(i => i != null));
-                int numTerrain = Map.Technos.OfType<Terrain>().Count();
-                int numUnits = Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsGroundUnit).Count();
+                int Kept(string section) => Map.UnknownEntries.Count(u => u.Section == section);
+                int numAircraft = Kept("AIRCRAFT") + Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsAircraft).Count();
+                int numBuildings = Kept("STRUCTURES") + Map.Buildings.OfType<Building>().Where(x => x.Occupier.IsPrebuilt).Count();
+                int numInfantry = Kept("INFANTRY") + Map.Technos.OfType<InfantryGroup>().Sum(item => item.Occupier.Infantry.Count(i => i != null));
+                int numTerrain = Kept("TERRAIN") + Map.Technos.OfType<Terrain>().Count();
+                int numUnits = Kept("UNITS") + Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsGroundUnit).Count();
                 bool noSoleSkip = !forSole || !Globals.NoOwnedObjectsInSole;
                 if (!Globals.DisableAirUnits && numAircraft > gi.MaxAircraft && noSoleSkip)
                 {

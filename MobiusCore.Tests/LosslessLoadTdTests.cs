@@ -206,5 +206,30 @@ namespace MobiusCore.Tests
             string fixture = FixtureWith("missing-trigger", "[Terrain]", "[Overlay]", "[Triggers]", "[Structures]", "0=GoodGuy,AFLD,256,2000,0,gone");
             Assert.EndsWith("=GoodGuy,AFLD,256,2000,0,None", Assert.Single(SavedSection(Load(fixture, out _), fixture, "Structures")));
         }
+
+        [Theory]
+        [InlineData(GameType.TiberianDawn)]
+        [InlineData(GameType.SoleSurvivor)]
+        public void TriggersAndTeamTypesKeepTheirFileOrder(GameType game)
+        {
+            // The game runs triggers and picks teams in file order.
+            string[] triggers = { "zed=Time,Autocreate,20,BadGuy,None,0", "Abe=Time,Autocreate,10,BadGuy,None,0", "mid=Time,Autocreate,10,BadGuy,None,0" };
+            string[] teams = { "zz=GoodGuy,0,0,0,0,0,7,0,0,0,1,E1:2,1,Move:0,0,0", "Aa=GoodGuy,0,0,0,0,0,7,0,0,0,1,E1:1,1,Move:0,0,0", "mm=BadGuy,0,0,0,0,0,7,0,0,0,1,E1:3,1,Move:0,0,0" };
+            string fixture = FixtureWith("order-" + game, new[] { "[Triggers]" }.Concat(triggers).Append("[TeamTypes]").Concat(teams).ToArray());
+            IGamePlugin plugin = Load(fixture, out _, game);
+            Assert.Equal(new[] { "zed", "Abe", "mid" }, plugin.Map.Triggers.Select(t => t.Name));
+            Assert.Equal(new[] { "zz", "Aa", "mm" }, plugin.Map.TeamTypes.Select(t => t.Name));
+            Assert.Equal(triggers, SavedSection(plugin, fixture, "Triggers"));
+            Assert.Equal(teams, SavedSection(plugin, fixture, "TeamTypes"));
+        }
+
+        [Fact]
+        public void HiddenObjectsCountTowardsTheGamesLimits()
+        {
+            int limit = EditorHost.SharedFor(GameType.TiberianDawn).GameInfo.MaxUnits;
+            string fixture = FixtureWith("limits", new[] { "[Terrain]", "[Overlay]", "[Units]" }
+                .Concat(Enumerable.Range(0, limit + 1).Select(i => i + "=GoodGuy,LTNK,256,2000,0,Guard,None")).ToArray());
+            Assert.Contains($"({limit + 1} > {limit})", Load(fixture, out _).Validate(FileType.INI, false, false));
+        }
     }
 }
