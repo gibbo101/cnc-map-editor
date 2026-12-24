@@ -285,14 +285,17 @@ from EA's source. The dialogs were only run headless.
 2. House names: Luke approved the patch on 2026-12-22 (Germany = TS GDI, France = TS Nod) and the
    campaigns session applied it (uncommitted there). Checked: labels read "TS GDI (Germany)" and saves
    are unchanged. The mod's build/ gets the new manifest with its next package.
-3. Small TD leftovers: Sole Survivor's Save passes `forSole` to Validate as `forWarnings`; the
-   `DisableAirUnits` setting drops `[Aircraft]`; the GUI offers no trigger for TD terrain;
-   TD-format maps still have tiles without an icon cleared.
+3. ~~Small TD leftovers~~ DONE 2026-12-24, checked on EA's 100 TD missions and the 7 community maps:
+   all save, and what still changes is only what the game itself does on load (a tile its template
+   masks out is cleared, a team name that doesn't exist is none). `[Aircraft]` is kept in both
+   games, TD keeps orders the editor wouldn't offer and tiles past their template's end, a trigger
+   without the team its action needs no longer blocks a save (SCG07EA has one), and Sole Survivor
+   saves get the blocking check. The window takes `--game-type TD`; a map of the other game is refused.
 4. Known Mobius behaviours left as they are: facings snapped to 8 directions, smudge renames,
    dangling triggers dropped, a duplicate rebuild-list entry dropped, BRIDGE2 icon 4 turned into
    BRIDGE2X icon 9 (one cell in DUST106, TFBA3021 and SCU06).
-5. Waiting on Luke: CLAUDE.md notes (Mono for the fork, footprint drift in BuildingTypesTF.cs, the
-   new TF pack) and a Field Manual entry for the Zone_Span lesson.
+5. Waiting on Luke: CLAUDE.md notes (Mono for the fork, the new TF pack, which game a map opens as)
+   and two Field Manual facts (the zone fill's missing diagonal, tiles past their template's end).
 
 **Working notes:** three test parts at once is this machine's limit, about 3 GB each. A process that
 loads many maps keeps growing (5 GB after 60), so batch them by 20.
