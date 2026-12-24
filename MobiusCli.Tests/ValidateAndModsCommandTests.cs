@@ -50,7 +50,7 @@ namespace MobiusCli.Tests
             Directory.CreateDirectory(dir);
             File.WriteAllLines(path, File.ReadAllLines(TiberianDawnSessionTests.CommunityMap).Select(l => l.Trim() == "[Waypoints]" ? "[Unread]" : l));
             File.Copy(Path.ChangeExtension(TiberianDawnSessionTests.CommunityMap, ".BIN"), Path.ChangeExtension(path, ".BIN"), true);
-            (int code, string stdout, string stderr) = Run("validate", path, "--game", TestPaths.GameDir);
+            (int code, string stdout, string stderr) = Run("validate", path, "--game", TestPaths.GameDir, "--game-type", "TD");
             Assert.True(code == 1, stderr + stdout);
             Assert.Contains("blocking: ", stdout);
         }
