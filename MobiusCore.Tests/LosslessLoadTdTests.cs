@@ -247,5 +247,92 @@ namespace MobiusCore.Tests
             IGamePlugin plugin = EditorHost.SharedFor(GameType.TiberianDawn).Load(ini, out _);
             Assert.Equal("Guard", plugin.Map.Technos.OfType<InfantryGroup>().Single().Occupier.Infantry.Single(i => i != null).Mission);
         }
+
+        [Theory]
+        [InlineData("Units", "=GoodGuy,JEEP,256,2000,0,Move,None")]
+        [InlineData("Infantry", "=Neutral,C5,256,2000,2,Move,32,None")]
+        [InlineData("Infantry", "=Neutral,C1,256,2000,2,Rescue,32,None")]
+        [InlineData("Units", "=GoodGuy,MCV,256,2000,0,Rescue,None")]
+        public void OrdersTheEditorWouldNotOfferAreKept(string section, string line)
+        {
+            string fixture = FixtureWith("kept-orders", new[] { "[Terrain]", "[Overlay]", "[Structures]", "[Units]", "[Infantry]" }.Where(s => s != "[" + section + "]")
+                .Concat(new[] { "[" + section + "]", "0" + line }).ToArray());
+            IGamePlugin plugin = Load(fixture, out string[] errors);
+            Assert.EndsWith(line, Assert.Single(SavedSection(plugin, fixture, section)));
+            Assert.Contains(errors, e => e.Contains("unsupported orders") && e.Contains("kept"));
+        }
+
+        [Fact]
+        public void AircraftAreKeptWhileTheEditorDoesNotShowThem()
+        {
+            Assert.True(MobiusEditor.Globals.DisableAirUnits);
+            string fixture = FixtureWith("aircraft", "[Aircraft]", "000=GoodGuy,ORCA,256,2000,0,Guard", "001=Neutral,TRAN,200,2010,64,Hunt");
+            IGamePlugin plugin = Load(fixture, out string[] errors);
+            Assert.Equal(new[] { "000=GoodGuy,ORCA,256,2000,0,Guard", "001=Neutral,TRAN,200,2010,64,Hunt" }, SavedSection(plugin, fixture, "Aircraft"));
+            Assert.Contains(errors, e => e.Contains("Aircraft") && e.Contains("kept"));
+            Assert.All(plugin.Map.UnknownEntries, u => Assert.True(u.IsKnownContent));
+            Assert.False(plugin.Dirty);
+        }
+
+        [Fact]
+        public void ATilePastItsTemplatesEndStaysInTheFile()
+        {
+            // The game's 64x64 loader doesn't check the number's range, so a cliff's tile stays rock.
+            const int cell = 2000;
+            string fixture = FixtureWith("tile-past-end", "[Terrain]", "[Overlay]", "[Structures]", "[Units]", "[Infantry]");
+            string bin = Path.ChangeExtension(fixture, ".BIN"), savedBin = Path.Combine(Path.GetDirectoryName(fixture), "saved.bin");
+            TemplateType[] types = Load(fixture, out _).Map.TemplateTypes.ToArray();
+            TemplateType cliff = types.First(t => t.ExistsInTheater && t.Name == "s36"), other = types.First(t => t.ExistsInTheater && t.Name == "s32");
+            byte[] tiles = File.ReadAllBytes(bin);
+            tiles[cell * 2] = (byte)cliff.ID;
+            tiles[cell * 2 + 1] = 44;
+            File.WriteAllBytes(bin, tiles);
+
+            IGamePlugin plugin = Load(fixture, out string[] errors);
+            Assert.Null(plugin.Map.Templates[cell]);
+            Assert.Contains(errors, e => e.Contains($"cell {cell} ") && e.Contains("kept"));
+            Assert.Single(plugin.Map.HiddenAt(cell));
+            Assert.False(plugin.Dirty);
+            SavedSection(plugin, fixture, "Map");
+            Assert.Equal(new[] { (byte)cliff.ID, (byte)44 }, File.ReadAllBytes(savedBin).Skip(cell * 2).Take(2));
+
+            plugin.Map.Templates[cell] = new Template { Type = other, Icon = 1 };
+            SavedSection(plugin, fixture, "Map");
+            Assert.Equal(new[] { (byte)other.ID, (byte)1 }, File.ReadAllBytes(savedBin).Skip(cell * 2).Take(2));
+        }
+
+        [Fact]
+        public void AMapWithoutAircraftGetsNoAircraftSection()
+        {
+            string fixture = FixtureWith("no-aircraft", "[Aircraft]");
+            IGamePlugin plugin = Load(fixture, out _);
+            SavedSection(plugin, fixture, "Aircraft");
+            Assert.DoesNotContain("[Aircraft]", File.ReadAllLines(Path.Combine(Path.GetDirectoryName(fixture), "saved.ini")));
+        }
+
+        [Theory]
+        [InlineData("Create Team")]
+        [InlineData("Reinforce.")]
+        [InlineData("Dstry Teams")]
+        public void ATriggerWithoutTheTeamItsActionNeedsStillSaves(string action)
+        {
+            // The game leaves such an action undone; one of EA's own missions has one.
+            string trigger = "atk6=Time," + action + ",40,BadGuy,None,0";
+            string fixture = FixtureWith("no-team", "[Triggers]", trigger);
+            IGamePlugin plugin = Load(fixture, out string[] errors);
+            Assert.Equal(trigger, Assert.Single(SavedSection(plugin, fixture, "Triggers")));
+            Assert.Contains(errors, e => e.Contains("atk6") && e.Contains("There is no team set"));
+        }
+
+        [Fact]
+        public void ASoleSurvivorMapOverTheGamesLimitsIsNotSaved()
+        {
+            int limit = EditorHost.SharedFor(GameType.SoleSurvivor).GameInfo.MaxTerrain;
+            string fixture = FixtureWith("sole-limit", new[] { "[Overlay]", "[Structures]", "[Units]", "[Infantry]", "[Terrain]" }
+                .Concat(Enumerable.Range(0, limit + 1).Select(i => (1000 + i) + "=T18,None")).ToArray());
+            IGamePlugin plugin = Load(fixture, out _, GameType.SoleSurvivor);
+            Assert.Contains($"({limit + 1} > {limit})", plugin.Validate(FileType.INI, false, false));
+            Assert.Equal(0, plugin.Save(Path.Combine(Path.GetDirectoryName(fixture), "saved.ini"), FileType.INI));
+        }
     }
 }

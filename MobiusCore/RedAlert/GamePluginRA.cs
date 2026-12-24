@@ -1910,10 +1910,8 @@ namespace MobiusEditor.RedAlert
             }
             if (Globals.DisableAirUnits)
             {
-                bool isOne = amount == 1;
-                errors.Add(String.Format("Aircraft are disabled. {0} [Aircraft] {1} skipped. If you don't know why, please consult the manual's explanation of the \"DisableAirUnits\" setting.",
-                    amount, isOne ? "entry was" : "entries were"));
-                modified = true;
+                errors.Add(String.Format("Aircraft are disabled in the editor; {0} [Aircraft] {1} kept in the file but not shown on the map.", amount, amount == 1 ? "entry is" : "entries are"));
+                Map.UnknownEntries.AddRange(aircraftSection.Select(kvp => new UnknownEntry("AIRCRAFT", kvp.Key, kvp.Value, "aircraft are not shown", true)));
                 return;
             }
             foreach (KeyValuePair<string, string> kvp in aircraftSection)
@@ -4046,8 +4044,7 @@ namespace MobiusEditor.RedAlert
                 );
             }
             AppendUnknownEntries(unitsSection, "UNITS", ref unitIndex);
-            // Classic game does not support this, so it's disabled by default.
-            if (!Globals.DisableAirUnits)
+            if (!Globals.DisableAirUnits || Map.UnknownEntries.Any(u => u.Section == "AIRCRAFT"))
             {
                 INISection aircraftSection = ini.Sections.Add("AIRCRAFT");
                 int aircraftIndex = 0;
@@ -4289,8 +4286,7 @@ namespace MobiusEditor.RedAlert
         private void SaveMapPack(INI ini)
         {
             // Tiles the map can't show go back where they were, unless another tile has since taken the cell.
-            Dictionary<int, string[]> keptTiles = Map.UnknownEntries.Where(u => u.Section == "MapPack")
-                .GroupBy(u => int.Parse(u.Key)).ToDictionary(g => g.Key, g => g.Last().Value.Split(':'));
+            Dictionary<int, string[]> keptTiles = Map.KeptTiles();
             string[] KeptTile(int x, int y) => Map.Templates[y, x] == null && keptTiles.TryGetValue(y * Map.Metrics.Width + x, out string[] tile) ? tile : null;
             using (MemoryStream stream = new MemoryStream())
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
@@ -4426,7 +4422,7 @@ namespace MobiusEditor.RedAlert
                 int numTerrain = Kept("TERRAIN") + Map.Technos.OfType<Terrain>().Count();
                 int numUnits = Kept("UNITS") + Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsGroundUnit).Count();
                 int numVessels = Kept("SHIPS") + Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsVessel).Count();
-                if (!Globals.DisableAirUnits && numAircraft > gi.MaxAircraft)
+                if (numAircraft > gi.MaxAircraft)
                 {
                     errors.Add(String.Format("Maximum number of aircraft exceeded ({0} > {1})", numAircraft, gi.MaxAircraft));
                 }

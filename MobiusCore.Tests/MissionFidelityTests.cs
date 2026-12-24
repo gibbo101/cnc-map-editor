@@ -223,5 +223,16 @@ namespace MobiusCore.Tests
             Assert.Contains(",Attack,", Saved(plugin, "orders", "SHIPS").Single());
             Assert.Equal(3, errors.Count(e => e.Contains("unsupported orders") && e.Contains("kept")));
         }
+
+        [Fact]
+        public void AircraftAreKeptWhileTheEditorDoesNotShowThem()
+        {
+            Assert.True(MobiusEditor.Globals.DisableAirUnits);
+            IGamePlugin plugin = Load("aircraft", out string[] errors, "[AIRCRAFT]", "000=USSR,MIG,256,8040,0,Guard", "001=Spain,HELI,200,8050,64,Hunt");
+            Assert.Equal(new[] { "000=USSR,MIG,256,8040,0,Guard", "001=Spain,HELI,200,8050,64,Hunt" }, Saved(plugin, "aircraft", "AIRCRAFT"));
+            Assert.Contains(errors, e => e.Contains("Aircraft") && e.Contains("kept"));
+            Assert.All(plugin.Map.UnknownEntries, u => Assert.True(u.IsKnownContent));
+            Assert.False(plugin.Dirty);
+        }
     }
 }

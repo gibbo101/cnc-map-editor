@@ -2380,6 +2380,10 @@ namespace MobiusEditor.Model
         /// <summary>The entries placed on a cell that saving keeps although the map can't show them.</summary>
         public IEnumerable<UnknownEntry> HiddenAt(int cell) => UnknownEntries.Where(u => u.Cell == cell);
 
+        /// <summary>By cell, the template number and icon of each tile that saving keeps although the map can't show it.</summary>
+        public Dictionary<int, string[]> KeptTiles() => UnknownEntries.Where(u => u.Section == "MapPack")
+            .GroupBy(u => int.Parse(u.Key)).ToDictionary(g => g.Key, g => g.Last().Value.Split(':'));
+
         /// <summary>Replaces the kept entries with another version of them, as an edit or its undo does.</summary>
         public void SetUnknownEntries(IEnumerable<UnknownEntry> entries)
         {

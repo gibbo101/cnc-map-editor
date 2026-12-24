@@ -704,7 +704,8 @@ namespace MobiusEditor.TiberianDawn
             isN64Map = false;
             List<string> err = new List<string>();
             bool mod = modified;
-            CellGrid<Template> templates = ReadBinData(fileContents, filename, Map.Metrics.Size, err, ref mod);            
+            List<UnknownEntry> kept = new List<UnknownEntry>();
+            CellGrid<Template> templates = ReadBinData(fileContents, filename, Map.Metrics.Size, kept, err, ref mod);
             if (checkN64 && fileContents.Length == binLen)
             {
                 int normalType = 0;
@@ -736,6 +737,7 @@ namespace MobiusEditor.TiberianDawn
                     {
                         isN64Map = true;
                         templates = templatesN64;
+                        kept.Clear();
                         err = errN64;
                         mod = modN64;
                     }
@@ -743,6 +745,7 @@ namespace MobiusEditor.TiberianDawn
             }
             errors.AddRange(err);
             modified = mod;
+            Map.UnknownEntries.AddRange(kept);
             Map.Templates.Clear();
             for (int y = 0; y < Map.Metrics.Height; ++y)
             {
@@ -768,7 +771,7 @@ namespace MobiusEditor.TiberianDawn
             }
         }
 
-        private CellGrid<Template> ReadBinData(byte[] mapData, string filename, Size mapSize, List<string> errors, ref bool modified)
+        private CellGrid<Template> ReadBinData(byte[] mapData, string filename, Size mapSize, List<UnknownEntry> kept, List<string> errors, ref bool modified)
         {
             CellGrid<Template> templates = new CellGrid<Template>(new CellMetrics(mapSize));
             using (MemoryStream ms = new MemoryStream(mapData))
@@ -777,7 +780,7 @@ namespace MobiusEditor.TiberianDawn
                 long mapLen = mapData.Length;
                 if (!isMegaMap && mapLen == 0x2000)
                 {
-                    errors.AddRange(LoadBinaryClassic(binReader, templates, ref modified));
+                    errors.AddRange(LoadBinaryClassic(binReader, templates, kept, ref modified));
                 }
                 else if (isMegaMap && mapLen % 4 == 0)
                 {
@@ -833,7 +836,7 @@ namespace MobiusEditor.TiberianDawn
             using (MemoryStream ms = new MemoryStream(buffer))
             using (BinaryReader binReader = new BinaryReader(ms, Encoding.UTF8, true))
             {
-                errors.AddRange(LoadBinaryClassic(binReader, templates, ref modified));
+                errors.AddRange(LoadBinaryClassic(binReader, templates, null, ref modified));
             }
             return templates;
         }
@@ -1749,12 +1752,12 @@ namespace MobiusEditor.TiberianDawn
                 }
                 if (inf.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(infantryType);
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Infantry '{0}' on cell {1}, sub-position {2} references {3} orders '{4}'; changing to '{5}'.",
-                        inf.Type.Name, cell, stoppingPos, reason, badOrder ?? tokens[5], deforders));
-                    inf.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    inf.Mission = knownOrder ?? Map.GetDefaultMission(infantryType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Infantry '{0}' on cell {1}, sub-position {2} has unsupported orders '{3}'; kept as they are."
+                            : "Infantry '{0}' on cell {1}, sub-position {2} references unknown orders '{3}'; changing to '{4}'.",
+                        inf.Type.Name, cell, stoppingPos, knownOrder ?? tokens[5], inf.Mission));
                 }
             }
         }
@@ -1849,18 +1852,12 @@ namespace MobiusEditor.TiberianDawn
                 }
                 if (newUnit.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(unitType);
-                    if (newUnit.Type.Equals(UnitTypes.MCV) && badOrder == MissionTypes.MISSION_RESCUE)
-                    {
-                        // "Unload unpacks the MCV. "Hunt" looks for a nearby target and unpacks the MCV.
-                        // "Rescue" equates to "Hunt" in the code, bot clutters the list, so let's correct it to "Hunt".
-                        deforders = MissionTypes.MISSION_HUNT;
-                    }
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Unit '{0}' on cell {1} references {2} orders '{3}'; changing to '{4}'.",
-                        newUnit.Type.Name, cell, reason, badOrder ?? tokens[5], deforders));
-                    newUnit.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    newUnit.Mission = knownOrder ?? Map.GetDefaultMission(unitType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Unit '{0}' on cell {1} has unsupported orders '{2}'; kept as they are."
+                            : "Unit '{0}' on cell {1} references unknown orders '{2}'; changing to '{3}'.",
+                        newUnit.Type.Name, cell, knownOrder ?? tokens[5], newUnit.Mission));
                 }
                 if (!Map.Technos.Add(cell, newUnit))
                 {
@@ -1923,14 +1920,17 @@ namespace MobiusEditor.TiberianDawn
             {
                 return;
             }
-            if (Globals.DisableAirUnits || skipSoleStuff)
+            if (skipSoleStuff)
             {
-                bool isOne = amount == 1;
-                string disabledObj = skipSoleStuff ? "Owned objects in Sole Survivor" : "Aircraft";
-                string amountSkipped = String.Format(isOne ? entrySkipped : entriesSkipped, amount, "[Aircraft]");
-                string disabledObjExpl = String.Format(consultManual, skipSoleStuff ? settingNoOwnedObjSole : "DisableAirUnits");
-                errors.Add(String.Format("{0} are disabled. {1} {2}", disabledObj, amountSkipped, disabledObjExpl));
+                string amountSkipped = String.Format(amount == 1 ? entrySkipped : entriesSkipped, amount, "[Aircraft]");
+                errors.Add(String.Format("Owned objects in Sole Survivor are disabled. {0} {1}", amountSkipped, String.Format(consultManual, settingNoOwnedObjSole)));
                 modified = true;
+                return;
+            }
+            if (Globals.DisableAirUnits)
+            {
+                errors.Add(String.Format("Aircraft are disabled in the editor; {0} [Aircraft] {1} kept in the file but not shown on the map.", amount, amount == 1 ? "entry is" : "entries are"));
+                Map.UnknownEntries.AddRange(aircraftSection.Select(kvp => new UnknownEntry("AIRCRAFT", kvp.Key, kvp.Value, "aircraft are not shown", true)));
                 return;
             }
             foreach (KeyValuePair<string, string> kvp in aircraftSection)
@@ -1999,7 +1999,7 @@ namespace MobiusEditor.TiberianDawn
                     House = Map.HouseTypes.Where(t => t.Equals(tokens[0])).FirstOrDefault(),
                     Strength = strength,
                     Direction = dirType,
-                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault() ?? Map.GetDefaultMission(aircraftType)
+                    Mission = Map.MissionTypes.Where(t => t.Equals(tokens[5], StringComparison.OrdinalIgnoreCase)).FirstOrDefault()
                 };
                 if (newAir.House == null)
                 {
@@ -2011,12 +2011,12 @@ namespace MobiusEditor.TiberianDawn
                 }
                 if (newAir.Mission == null)
                 {
-                    string badOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
-                    string deforders = Map.GetDefaultMission(aircraftType);
-                    string reason = badOrder != null ? "unsupported" : "unknown";
-                    errors.Add(String.Format("Aircraft '{0}' on cell {1} references {2} orders '{3}'; changing to '{4}'.",
-                        newAir.Type.Name, cell, reason, badOrder ?? tokens[5], deforders));
-                    newAir.Mission = deforders;
+                    string knownOrder = Map.MissionTypesBad.Where(t => t.Equals(tokens[5], StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
+                    newAir.Mission = knownOrder ?? Map.GetDefaultMission(aircraftType);
+                    errors.Add(String.Format(knownOrder != null
+                            ? "Aircraft '{0}' on cell {1} has unsupported orders '{2}'; kept as they are."
+                            : "Aircraft '{0}' on cell {1} references unknown orders '{2}'; changing to '{3}'.",
+                        newAir.Type.Name, cell, knownOrder ?? tokens[5], newAir.Mission));
                 }
                 if (!Map.Technos.Add(cell, newAir))
                 {
@@ -2684,7 +2684,7 @@ namespace MobiusEditor.TiberianDawn
             return errors;
         }
 
-        protected IEnumerable<string> LoadBinaryClassic(BinaryReader reader, CellGrid<Template> target, ref bool modified)
+        protected IEnumerable<string> LoadBinaryClassic(BinaryReader reader, CellGrid<Template> target, List<UnknownEntry> kept, ref bool modified)
         {
             List<string> errors = new List<string>();
             target.Clear();
@@ -2698,7 +2698,7 @@ namespace MobiusEditor.TiberianDawn
                 {
                     byte typeValue = reader.ReadByte();
                     byte iconValue = reader.ReadByte();
-                    TemplateType templateType = ChecKTemplateType(templateTypes, typeValue, iconValue, cell, x, y, errors, ref modified);
+                    TemplateType templateType = ChecKTemplateType(templateTypes, typeValue, iconValue, cell, x, y, errors, ref modified, kept);
                     target[y, x] = (templateType != null) ? new Template { Type = templateType, Icon = iconValue } : null;
                     cell++;
                 }
@@ -2745,7 +2745,7 @@ namespace MobiusEditor.TiberianDawn
             return errors;
         }
 
-        protected TemplateType ChecKTemplateType(TemplateType[] templateTypes, int typeValue, int iconValue, int cell, int x, int y, List<string> errors, ref bool modified)
+        protected TemplateType ChecKTemplateType(TemplateType[] templateTypes, int typeValue, int iconValue, int cell, int x, int y, List<string> errors, ref bool modified, List<UnknownEntry> kept = null)
         {
             // Ignore clear terrain
             if (typeValue == 0xFF)
@@ -2769,6 +2769,13 @@ namespace MobiusEditor.TiberianDawn
             {
                 errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] is not available in the set theater; clearing.", templateType.Name.ToUpper(), cell, x, y));
                 modified = true;
+                templateType = null;
+            }
+            else if (iconValue >= templateType.NumIcons && kept != null)
+            {
+                // The game's 64x64 loader doesn't check the range: the cell keeps the template's land type.
+                errors.Add(String.Format("Template '{0}' at cell {1} [{2},{3}] has an icon set ({4}) that is outside its icons range; kept, but not shown.", templateType.Name.ToUpper(), cell, x, y, iconValue));
+                kept.Add(new UnknownEntry("MapPack", cell.ToString(), templateType.ID + ":" + iconValue, "tile " + templateType.Name.ToUpper() + " has no icon " + iconValue, true));
                 templateType = null;
             }
             else if (iconValue >= templateType.NumIcons)
@@ -2977,7 +2984,7 @@ namespace MobiusEditor.TiberianDawn
 
         public long Save(string path, FileType fileType, bool forSole, Bitmap customPreview, bool dontResavePreview, bool forSteam)
         {
-            string errors = Validate(fileType, false, forSole);
+            string errors = Validate(fileType, false, false, forSole);
             if (errors != null)
             {
                 return 0;
@@ -3651,8 +3658,7 @@ namespace MobiusEditor.TiberianDawn
 
         protected INISection SaveIniAircraft(INI ini)
         {
-            // Classic game does not support this, so it's disabled by default.
-            if (Globals.DisableAirUnits)
+            if (Globals.DisableAirUnits && !Map.UnknownEntries.Any(u => u.Section == "AIRCRAFT"))
             {
                 return null;
             }
@@ -3769,6 +3775,7 @@ namespace MobiusEditor.TiberianDawn
 
         protected void SaveBinaryClassic(BinaryWriter writer)
         {
+            Dictionary<int, string[]> keptTiles = Map.KeptTiles();
             for (int y = 0; y < Map.Metrics.Height; ++y)
             {
                 for (int x = 0; x < Map.Metrics.Width; ++x)
@@ -3778,6 +3785,11 @@ namespace MobiusEditor.TiberianDawn
                     {
                         writer.Write((byte)template.Type.ID);
                         writer.Write((byte)template.Icon);
+                    }
+                    else if (template == null && keptTiles.TryGetValue(y * Map.Metrics.Width + x, out string[] kept))
+                    {
+                        writer.Write(byte.Parse(kept[0]));
+                        writer.Write(byte.Parse(kept[1]));
                     }
                     else
                     {
@@ -3941,7 +3953,7 @@ namespace MobiusEditor.TiberianDawn
                 int numTerrain = Kept("TERRAIN") + Map.Technos.OfType<Terrain>().Count();
                 int numUnits = Kept("UNITS") + Map.Technos.OfType<Unit>().Where(u => u.Occupier.Type.IsGroundUnit).Count();
                 bool noSoleSkip = !forSole || !Globals.NoOwnedObjectsInSole;
-                if (!Globals.DisableAirUnits && numAircraft > gi.MaxAircraft && noSoleSkip)
+                if (numAircraft > gi.MaxAircraft && noSoleSkip)
                 {
                     errors.Add(String.Format("Maximum number of aircraft exceeded ({0} > {1})", numAircraft, gi.MaxAircraft));
                 }
@@ -4471,21 +4483,18 @@ namespace MobiusEditor.TiberianDawn
                     //    curErrors.Add(prefix + "For a celltrigger, the House that starts production is always be the 'classic opposing House' of the player's House.");
                     //}
                 }
-                if (!hasTeam)
+                if (!hasTeam && !fatalOnly)
                 {
                     switch (action1)
                     {
                         case ActionTypes.ACTION_REINFORCEMENTS:
-                            curErrors.Add(prefix + (fatalOnly ? String.Empty : "[FATAL] - ") + "There is no team set to reinforce.");
-                            fatal = true;
+                            curErrors.Add(prefix + "There is no team set to reinforce.");
                             break;
                         case ActionTypes.ACTION_CREATE_TEAM:
-                            curErrors.Add(prefix + (fatalOnly ? String.Empty : "[FATAL] - ") + "There is no team set to create.");
-                            fatal = true;
+                            curErrors.Add(prefix + "There is no team set to create.");
                             break;
                         case ActionTypes.ACTION_DESTROY_TEAM:
-                            curErrors.Add(prefix + (fatalOnly ? String.Empty : "[FATAL] - ") + "There is no team set to disband.");
-                            fatal = true;
+                            curErrors.Add(prefix + "There is no team set to disband.");
                             break;
                     }
                 }
