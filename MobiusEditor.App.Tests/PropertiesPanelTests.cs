@@ -123,6 +123,36 @@ namespace MobiusEditor.App.Tests
         }
 
         [AvaloniaFact]
+        public void ATreesTriggerIsSetInATiberianDawnMap()
+        {
+            string community = Path.Combine(TestPaths.GameDir, "Data/CNCDATA/TIBERIAN_DAWN/COMMUNITY/SCMC0EA.INI");
+            string dir = TestPaths.Output("tree-trigger-panel");
+            Directory.CreateDirectory(dir);
+            string map = Path.Combine(dir, "TREE.INI");
+            bool keep = true;
+            string[] own = { "[Triggers]", "[Terrain]", "[Overlay]", "[Structures]", "[Units]", "[Infantry]" };
+            string[] lines = File.ReadAllLines(community)
+                .Where(l => { if (l.StartsWith("[")) keep = !own.Contains(l.Trim(), System.StringComparer.OrdinalIgnoreCase); return keep; }).ToArray();
+            File.WriteAllLines(map, lines.Concat(new[] { "", "[Triggers]", "burn=Attacked,Autocreate,0,BadGuy,None,0", "[Terrain]", "2300=T18,None" }));
+            File.Copy(Path.ChangeExtension(community, ".BIN"), Path.ChangeExtension(map, ".BIN"), true);
+            MainWindow window = new MainWindow(new[] { map, "--game", TestPaths.GameDir, "--game-type", "TD" });
+            window.Show();
+            Pump.UntilMapReady(window);
+            Terrain tree = window.Document.Map.Technos.OfType<Terrain>().Single().Occupier;
+            System.Drawing.Point trunk = System.Linq.Enumerable.Range(0, 64 * 64).Select(i => new System.Drawing.Point(i % 64, i / 64)).First(p => window.Document.Map.Technos[p] == tree);
+
+            Click(window, CellCenter(window, trunk.X, trunk.Y), MouseButton.Left);
+            Assert.Same(tree, window.SelectedObject);
+            ComboBox trigger = window.FindControl<ComboBox>("PropTrigger");
+            Assert.True(trigger.IsEnabled);
+            trigger.SelectedItem = "burn";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("burn", tree.Trigger);
+            window.Document.Undo();
+            Assert.Equal("None", tree.Trigger);
+        }
+
+        [AvaloniaFact]
         public void UndoingThePlacementDropsThePanel()
         {
             MainWindow window = Open();

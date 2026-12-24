@@ -95,8 +95,12 @@ namespace MobiusEditor.Shell
                     p.Rebuild = building.Rebuild;
                     break;
                 case Terrain terrain:
-                    // Red Alert terrain carries nothing editable (no triggers on terrain).
+                    // Only Tiberian Dawn and Sole Survivor read a trigger on terrain.
                     p.Title = terrain.Type.Name + " (Terrain)";
+                    p.TriggerEnabled = plugin.GameInfo.GameType != GameType.RedAlert;
+                    if (!p.TriggerEnabled) break;
+                    p.Trigger = terrain.Trigger;
+                    p.Triggers = Model.Trigger.None.Yield().Concat(NamesWith(ObjectEdit.EligibleTriggers(map, terrain), terrain.Trigger)).ToList();
                     break;
                 default:
                     p.Title = "";

@@ -26,7 +26,7 @@ dotnet run --project MobiusCli -- expand-mission <map> <spec.json> --out <path> 
 dotnet run --project MobiusCli -- mods                                # installed mods (Mods root + Workshop cache)
 ```
 
-`--game <dir>` overrides Steam autodetection; `--game-type TD` for Tiberian Dawn (INI + BIN);
+`--game <dir>` overrides Steam autodetection; `--game-type TD` for Tiberian Dawn (INI + BIN), in the window too;
 `--mod <dir>` may repeat and is applied in order, last wins, like the game.
 
 `edit` applies its operations in the order given and writes the result to `--out`, never over the

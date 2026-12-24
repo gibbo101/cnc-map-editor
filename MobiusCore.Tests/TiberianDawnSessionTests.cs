@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using MobiusEditor.Headless;
@@ -23,6 +24,17 @@ namespace MobiusCore.Tests
             Assert.Equal(64, plugin.Map.Metrics.Width);
             Assert.Equal(64, plugin.Map.Metrics.Height);
             Assert.True(plugin.Map.Bounds.Width > 10);
+        }
+
+        [Fact]
+        public void AMapOfTheOtherGameIsRefused()
+        {
+            string redAlertMap = Path.Combine(TestPaths.OfficialMapsDir, "scm01ea.ini");
+            string message = Assert.Throws<InvalidOperationException>(() => EditorHost.Shared.Load(CommunityMap, out _)).Message;
+            Assert.Contains("is a Tiberian Dawn map", message);
+            Assert.Contains("--game-type TD", message);
+            message = Assert.Throws<InvalidOperationException>(() => EditorHost.SharedFor(GameType.TiberianDawn).Load(redAlertMap, out _)).Message;
+            Assert.Contains("is a Red Alert map", message);
         }
     }
 }

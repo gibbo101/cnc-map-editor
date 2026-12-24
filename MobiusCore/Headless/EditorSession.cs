@@ -203,10 +203,24 @@ namespace MobiusEditor.Headless
             return errors;
         }
 
+        /// <summary>A map read as the other game's loses most of its content, so it isn't opened at all.</summary>
+        private void RefuseOtherGame(string mapPath)
+        {
+            INI ini = new INI();
+            ini.Parse(File.ReadAllText(mapPath));
+            bool redAlertMap = RedAlert.GamePluginRA.CheckForRAMap(ini);
+            string name = Path.GetFileName(mapPath);
+            if (GameType != GameType.RedAlert && redAlertMap)
+                throw new InvalidOperationException(name + " is a Red Alert map; start with --game-type RA to open it.");
+            if (GameType == GameType.RedAlert && !redAlertMap && !INITools.CheckForIniInfo(ini, "MapPack") && SiblingBin(mapPath) != null)
+                throw new InvalidOperationException(name + " is a Tiberian Dawn map; start with --game-type TD to open it.");
+        }
+
         /// <summary>Loads a map, pointing the archive and tileset managers at its theater first.</summary>
         public IGamePlugin Load(string mapPath, out string[] errors)
         {
             if (!File.Exists(mapPath)) throw new FileNotFoundException("Map not found: " + mapPath, mapPath);
+            RefuseOtherGame(mapPath);
             PrepareTheater(PeekTheater(mapPath));
             FileType ft = FileType.INI;
             string binPath = GameType == GameType.RedAlert ? null : SiblingBin(mapPath);

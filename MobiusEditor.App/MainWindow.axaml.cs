@@ -94,17 +94,24 @@ namespace MobiusEditor.App
             try
             {
                 string game = null;
+                MobiusEditor.Model.GameType gameType = MobiusEditor.Model.GameType.RedAlert;
                 List<string> mods = new List<string>();
                 for (int i = 0; i < args.Length; i++)
                 {
                     if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
                     else if (args[i] == "--mod" && i + 1 < args.Length) mods.Add(args[++i]);
+                    else if (args[i] == "--game-type" && i + 1 < args.Length)
+                    {
+                        string name = args[++i].ToUpperInvariant();
+                        if (name != "RA" && name != "TD") { StatusLabel.Text = "Unknown --game-type " + name + " (RA or TD)."; return; }
+                        if (name == "TD") gameType = MobiusEditor.Model.GameType.TiberianDawn;
+                    }
                 }
                 game = game ?? SteamAssist.TryGetSteamGameFolder(MobiusEditor.Program.RemasterSteamId, "TiberianDawn.dll", "RedAlert.dll");
                 if (game == null) { StatusLabel.Text = "Game install not found; start with --game <dir>."; return; }
                 StatusLabel.Text = "Loading game data…";
                 ShowBusy("Loading game data…");
-                session = await System.Threading.Tasks.Task.Run(() => new EditorSession(game, mods));
+                session = await System.Threading.Tasks.Task.Run(() => new EditorSession(game, gameType, mods));
                 document = new MapDocument(session);
                 // Edits fire Changed on the UI thread; background map opens fire it from the loader thread.
                 document.Changed += (s, e) =>
@@ -287,6 +294,7 @@ namespace MobiusEditor.App
                         case MobiusEditor.Model.Building b: b.Trigger = trigger; break;
                         case MobiusEditor.Model.Unit u: u.Trigger = trigger; break;
                         case MobiusEditor.Model.Infantry i: i.Trigger = trigger; break;
+                        case MobiusEditor.Model.Terrain t: t.Trigger = trigger; break;
                     }
                 });
             };

@@ -92,5 +92,22 @@ namespace MobiusEditor.Shell.Tests
                 Assert.Equal(new[] { "000=NUKE," + At(20, 20), "001=NUKE," + At(26, 20), "002=PROC," + At(26, 20), "003=NUKE," + At(32, 20) }, SavedBase(doc));
             }
         }
+
+        [Fact]
+        public void ATreeOffersTheTriggersItCanSetOff()
+        {
+            using (MapDocument doc = Open("tree-trigger", "[Overlay]", "[Triggers]", "burn=Attacked,Autocreate,0,BadGuy,None,0", "tick=Time,Autocreate,230,BadGuy,None,0", "[Terrain]", "2300=T18,burn"))
+            {
+                Terrain tree = doc.Map.Technos.OfType<Terrain>().Single().Occupier;
+                ObjectPropertiesPresentation p = ObjectPropertiesPresenter.For(doc.Plugin, tree);
+                Assert.True(p.TriggerEnabled);
+                Assert.Equal("burn", p.Trigger);
+                Assert.Equal(new[] { "None", "burn" }, p.Triggers);
+                Assert.False(p.HouseEnabled || p.StrengthEnabled || p.DirectionVisible || p.MissionVisible || p.BuildingExtrasVisible);
+                doc.EditObjectProperties(tree, () => tree.Trigger = "None");
+                doc.Undo();
+                Assert.Equal("burn", tree.Trigger);
+            }
+        }
     }
 }
