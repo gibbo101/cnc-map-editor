@@ -294,8 +294,7 @@ from EA's source. The dialogs were only run headless.
 4. Known Mobius behaviours left as they are: facings snapped to 8 directions, smudge renames,
    dangling triggers dropped, a duplicate rebuild-list entry dropped, BRIDGE2 icon 4 turned into
    BRIDGE2X icon 9 (one cell in DUST106, TFBA3021 and SCU06).
-5. Waiting on Luke: CLAUDE.md notes (Mono for the fork, the new TF pack, which game a map opens as)
-   and two Field Manual facts (the zone fill's missing diagonal, tiles past their template's end).
+5. ~~CLAUDE.md notes and two Field Manual facts~~ written 2026-12-27, as Luke approved them.
 
 **Working notes:** three test parts at once is this machine's limit, about 3 GB each. A process that
 loads many maps keeps growing (5 GB after 60), so batch them by 20.

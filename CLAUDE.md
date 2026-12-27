@@ -44,10 +44,11 @@ dotnet run --project MobiusCli -- info <map> [--mod <dir>]              # the CL
 
 Tests read the game from the Steam library that holds it (`SteamAssist`) and the mod build from
 `../cnc-ra-tiberian-factions/build/remaster/Vanilla_RA` (override with `CNC_GAME_DIR` /
-`CNC_TF_MOD_DIR`, see `TestPaths.cs`). Official maps are extracted from the game on first use;
-the 31-map TF pack the oracles were made from lives in `oracle/inputs/tf-maps/` (gitignored,
-copied in by hand; `CNC_TF_MAPS_DIR` overrides it). Always run with `DISPLAY` unset: nothing here needs a
-display and anything that tries to open one is a bug.
+`CNC_TF_MOD_DIR`, see `TestPaths.cs`). Official maps are extracted from the game on first use.
+TF's maps for the oracles live in `oracle/inputs/tf-pack/` (gitignored). `oracle/refill-tf-pack.sh`
+fills it from a TF build, then `oracle/regen.sh tf` makes the reference saves; `CNC_TF_PACK_DIR`
+overrides the folder. Always run with `DISPLAY` unset: nothing here needs a display and anything
+that tries to open one is a bug.
 
 - **Background `dotnet test` runs get killed on this machine** (observed 3/3 on 2026-09-02;
   cause unknown). Run tiers in the foreground in <10-minute pieces. The oracle tier splits by
@@ -55,6 +56,10 @@ display and anything that tries to open one is a bug.
   must go long), `MapRenderOracleTests` (~1.5 min).
 - **Never run two `dotnet test` invocations of the same project concurrently** — they race on
   build outputs and `artifacts/test-output/`, producing phantom failures that vanish on rerun.
+- The fork's probes need Mono (`sudo apt install mono-devel`). The fork knows only 25 of TF's
+  buildings, so it can't be the oracle for a map that uses the others.
+- The CLI and the window open maps as Red Alert unless given `--game-type TD`; a map of the other
+  game is refused.
 - The random map generator and its mined corpus are on branch `random-map-generator`, out of
   main until Luke brings them back.
 
