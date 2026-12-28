@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Linq;
 using MobiusEditor.Headless;
@@ -30,10 +29,10 @@ namespace MobiusCore.Tests
         public void AMapOfTheOtherGameIsRefused()
         {
             string redAlertMap = Path.Combine(TestPaths.OfficialMapsDir, "scm01ea.ini");
-            string message = Assert.Throws<InvalidOperationException>(() => EditorHost.Shared.Load(CommunityMap, out _)).Message;
+            string message = Assert.Throws<OtherGameMapException>(() => EditorHost.Shared.Load(CommunityMap, out _)).Message;
             Assert.Contains("is a Tiberian Dawn map", message);
             Assert.Contains("--game-type TD", message);
-            message = Assert.Throws<InvalidOperationException>(() => EditorHost.SharedFor(GameType.TiberianDawn).Load(redAlertMap, out _)).Message;
+            message = Assert.Throws<OtherGameMapException>(() => EditorHost.SharedFor(GameType.TiberianDawn).Load(redAlertMap, out _)).Message;
             Assert.Contains("is a Red Alert map", message);
         }
     }

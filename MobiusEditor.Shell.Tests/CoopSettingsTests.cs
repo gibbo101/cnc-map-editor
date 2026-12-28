@@ -1,0 +1,134 @@
+using System.IO;
+using System.Linq;
+using MobiusCore.Tests;
+using MobiusEditor.Interface;
+using MobiusEditor.Model;
+using MobiusEditor.RedAlert;
+using Xunit;
+
+namespace MobiusEditor.Shell.Tests
+{
+    /// <summary>A map becomes a co-op mission for a number of players, each held to a side or not.</summary>
+    public class CoopSettingsTests
+    {
+        private static MapDocument NewMission(int seats, params string[] sides)
+        {
+            MapDocument doc = new MapDocument(EditorHost.Shared);
+            doc.NewMap("Temperate");
+            CoopSettings coop = CoopSettings.Read((ICoopMap)doc.Plugin);
+            Assert.False(coop.IsCoop);
+            coop.IsCoop = true;
+            coop.Seats = seats;
+            for (int i = 0; i < sides.Length; i++) coop.SeatSides[i] = sides[i];
+            doc.EditMapSettings(() => coop.Apply((ICoopMap)doc.Plugin));
+            return doc;
+        }
+
+        private static void Start(MapDocument doc, int index, int x, int y)
+        {
+            doc.Map.Metrics.GetCell(new System.Drawing.Point(x, y), out int cell);
+            doc.Map.Waypoints[index].Cell = cell;
+        }
+
+        [Fact]
+        public void AThreePlayerMissionSavesASeatForEachPlayer()
+        {
+            using (MapDocument doc = NewMission(3, "GDI", null, "Nod"))
+            {
+                for (int i = 0; i < 3; i++) Start(doc, i, 20 + i * 5, 20);
+                string path = TestPaths.Output("coop-three.mpr");
+                doc.Save(path);
+                MobiusEditor.Utility.INI ini = new MobiusEditor.Utility.INI();
+                ini.Parse(File.ReadAllText(path));
+                Assert.Equal("yes", ini.Sections["Basic"]["IsCoopMode"]);
+                Assert.Equal("Multi1", ini.Sections["Basic"]["Player"]);
+                Assert.Equal(new[] { "Multi1", "Multi2", "Multi3" }, ini.Sections.Select(s => s.Name).Where(n => n.StartsWith("Multi")));
+                Assert.Equal("GDI", ini.Sections["Multi1"]["Side"]);
+                Assert.Null(ini.Sections["Multi2"].TryGetValue("Side"));
+                Assert.Equal("Nod", ini.Sections["Multi3"]["Side"]);
+                Assert.All(new[] { "Multi1", "Multi2", "Multi3" }, seat => Assert.Equal(3, ini.Sections[seat]["Allies"].Split(',').Count(a => a.StartsWith("Multi"))));
+                using (MapDocument again = new MapDocument(EditorHost.Shared))
+                {
+                    again.Open(path);
+                    CoopSettings read = CoopSettings.Read((ICoopMap)again.Plugin);
+                    Assert.Equal((true, 3), (read.IsCoop, read.Seats));
+                    Assert.Equal(new[] { "GDI", null, "Nod" }, read.SeatSides.Take(3));
+                }
+            }
+        }
+
+        [Fact]
+        public void UndoTakesTheMissionBack()
+        {
+            using (MapDocument doc = NewMission(2, "GDI", "GDI"))
+            {
+                Assert.True(((ICoopMap)doc.Plugin).IsCoopMission);
+                doc.Undo();
+                Assert.False(((ICoopMap)doc.Plugin).IsCoopMission);
+                Assert.Null(((ICoopMap)doc.Plugin).GetExtraValue("Multi1", "Side"));
+                doc.Redo();
+                Assert.Equal("GDI", CoopSettings.Read((ICoopMap)doc.Plugin).SeatSides[0]);
+            }
+        }
+
+        [Fact]
+        public void TurningItOffLeavesTheHousesAlone()
+        {
+            using (MapDocument doc = NewMission(2, "GDI", "Nod"))
+            {
+                CoopSettings coop = CoopSettings.Read((ICoopMap)doc.Plugin);
+                coop.IsCoop = false;
+                doc.EditMapSettings(() => coop.Apply((ICoopMap)doc.Plugin));
+                Assert.False(((ICoopMap)doc.Plugin).IsCoopMission);
+                Assert.Equal(2, ((ICoopMap)doc.Plugin).CoopSeats.Count());
+                Assert.Equal("Nod", ((ICoopMap)doc.Plugin).GetExtraValue("Multi2", "Side"));
+            }
+        }
+
+        [Fact]
+        public void AnUnfinishedMissionIsWarnedAbout()
+        {
+            using (MapDocument doc = NewMission(3))
+            {
+                Start(doc, 0, 20, 20);
+                Start(doc, 1, 25, 20);
+                Assert.Contains("Player 3 of this co-op mission has no player start waypoint (number 2)", doc.Warnings);
+                Assert.Contains(ActionTypes.TACTION_WIN, doc.Warnings);
+                Assert.Contains(ActionTypes.TACTION_LOSE, doc.Warnings);
+            }
+        }
+
+        [Fact]
+        public void ABundledMissionReadsAsItIsAndIsNotWarnedAbout()
+        {
+            using (MapDocument doc = new MapDocument(EditorHost.Shared))
+            {
+                doc.Open(Path.Combine(TestPaths.ModDir, "CCDATA", "TFBA3001.INI"));
+                CoopSettings coop = CoopSettings.Read((ICoopMap)doc.Plugin);
+                Assert.Equal((true, 2, "Allies", "Allies"), (coop.IsCoop, coop.Seats, coop.SeatSides[0], coop.SeatSides[1]));
+                Assert.DoesNotContain("co-op", doc.Warnings ?? "");
+            }
+        }
+
+        [Fact]
+        public void TheLobbyGetsOneStartForEachPlayerWhateverElseTheStartWaypointsDo()
+        {
+            using (MapDocument doc = new MapDocument(EditorHost.Shared))
+            {
+                doc.Open(Path.Combine(TestPaths.ModDir, "CCDATA", "TFBA3001.INI"));
+                Assert.True(doc.Map.Waypoints.Count(w => w.Flags.HasFlag(WaypointFlag.PlayerStart) && w.Cell.HasValue) > 2);
+                Assert.Equal(new[] { doc.Map.Waypoints[0].Cell.Value, doc.Map.Waypoints[1].Cell.Value }, SavedStarts(doc, "coop-starts.mpr"));
+                int home = doc.Map.Waypoints.First(w => w.Flags.HasFlag(WaypointFlag.Home)).Cell.Value;
+                doc.Map.Waypoints[0].Cell = doc.Map.Waypoints[1].Cell = null;
+                Assert.Equal(new[] { home, home + 1 }, SavedStarts(doc, "coop-home-starts.mpr"));
+            }
+        }
+
+        private static int[] SavedStarts(MapDocument doc, string name)
+        {
+            string path = TestPaths.Output(name);
+            doc.Save(path);
+            return Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.ChangeExtension(path, ".json")))["Waypoints"].Select(w => (int)w).ToArray();
+        }
+    }
+}

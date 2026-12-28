@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Avalonia.Controls;
 using MobiusEditor.Shell;
@@ -17,9 +18,10 @@ namespace MobiusEditor.App
         public NewMapWindow(MapDocument document) : this()
         {
             this.document = document;
-            // Only the theaters the Remastered game actually supports; the CnCNet extras
-            // (Winter/Desert/Jungle/Barren/Cave in RA) have no art in this install.
-            TheaterList.ItemsSource = document.Session.GameInfo.AllTheaters.Where(t => !t.IsModTheater).Select(t => t.Name).ToList();
+            // The other theaters the core knows have no art in this game unless a loaded mod brings it.
+            TheaterList.ItemsSource = document.Session.GameInfo.AllTheaters
+                .Where(t => !t.IsModTheater || document.Session.ModManifests.Any(m => m.Theaters.Any(mt => mt.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase))))
+                .Select(t => t.Name).ToList();
             TheaterList.SelectedIndex = 0;
             // The cell grid is fixed by the format; the choice is the playable bounds.
             int maxPlayable = document.MaxPlayableSize;

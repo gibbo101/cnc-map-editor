@@ -26,6 +26,17 @@ namespace MobiusEditor.App.Tests
             return new Avalonia.Point(origin.X + cellX * tile + tile / 2, origin.Y + cellY * tile + tile / 2);
         }
 
+        public static void Until(System.Func<bool> done, string otherwise)
+        {
+            Stopwatch sw = Stopwatch.StartNew();
+            while (!done() && sw.ElapsedMilliseconds < 120000)
+            {
+                Dispatcher.UIThread.RunJobs();
+                System.Threading.Thread.Sleep(25);
+            }
+            Assert.True(done(), otherwise);
+        }
+
         public static void UntilMapReady(MainWindow window)
         {
             Image image = window.FindControl<Image>("MapImage");

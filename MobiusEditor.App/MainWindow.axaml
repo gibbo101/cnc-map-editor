@@ -18,9 +18,11 @@
     </DataTemplate>
   </Window.DataTemplates>
   <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="6">
+    <WrapPanel DockPanel.Dock="Top" ItemSpacing="6" LineSpacing="4" Margin="6">
+      <Button Name="ModsButton" Content="Game and mods…" />
       <Button Name="NewButton" Content="New…" IsEnabled="False" />
-      <Button Name="OpenButton" Content="Open…" />
+      <Button Name="OpenButton" Content="Open…" IsEnabled="False" />
+      <Button Name="SaveButton" Content="Save" IsEnabled="False" />
       <Button Name="SaveAsButton" Content="Save as…" IsEnabled="False" />
       <Separator Width="12" />
       <Button Name="ZoomOutButton" Content="−" IsEnabled="False" />
@@ -40,8 +42,8 @@
       <ToggleButton Name="EraserButton" Content="Eraser" IsEnabled="False" />
       <Separator Width="12" />
       <TextBlock Name="TitleLabel" VerticalAlignment="Center" Text="No map" FontWeight="Bold" />
-    </StackPanel>
-    <TextBlock DockPanel.Dock="Bottom" Name="StatusLabel" Margin="6,3" Text="Open a map to begin." />
+    </WrapPanel>
+    <TextBlock DockPanel.Dock="Bottom" Name="StatusLabel" TextWrapping="Wrap" Margin="6,3" Text="Open a map to begin." />
     <Grid ColumnDefinitions="220,4,*,4,230">
     <DockPanel Grid.Column="0">
     <TextBox DockPanel.Dock="Top" Name="PaletteSearch" Watermark="Search palettes…" Margin="2,2,2,0" />

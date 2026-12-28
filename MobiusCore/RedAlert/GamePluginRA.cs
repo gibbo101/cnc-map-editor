@@ -29,7 +29,7 @@ using TGASharpLib;
 
 namespace MobiusEditor.RedAlert
 {
-    class GamePluginRA : IGamePlugin
+    class GamePluginRA : IGamePlugin, ICoopMap
     {
         protected const int multiStartPoints = 8;
         protected const int totalNumberedPoints = 98;
@@ -312,6 +312,18 @@ namespace MobiusEditor.RedAlert
                 extraTextIni.Sections.AddRange(extraSections);
             }
             return extraTextIni.ToString();
+        }
+
+        public string GetExtraValue(string section, string key) => extraSections?[section]?.TryGetValue(key);
+
+        public void SetExtraValue(string section, string key, string value)
+        {
+            if (value != null)
+            {
+                extraSections = extraSections ?? new INI().Sections;
+                (extraSections[section] ?? extraSections.Add(section))[key] = value;
+            }
+            else extraSections?[section]?.Remove(key);
         }
 
         public IEnumerable<string> SetExtraIniText(string extraIniText, out bool footPrintsChanged, out HashSet<Point> refreshPoints)
@@ -4365,6 +4377,32 @@ namespace MobiusEditor.RedAlert
             Map.GenerateMapPreview(this).Save(stream);
         }
 
+        private int? HomeCell => Map.Waypoints.FirstOrDefault(w => w.Flags.HasFlag(WaypointFlag.Home))?.Cell;
+
+        /// <summary>
+        /// One start cell per player, since the lobby counts the distinct ones as seats while a co-op mission may use the
+        /// other start waypoints for anything: the player's own waypoint, else the first free cell from Home on.
+        /// </summary>
+        private IEnumerable<int> CoopStartCells()
+        {
+            int?[] starts = Map.Waypoints.Where(w => w.Flags.HasFlag(WaypointFlag.PlayerStart)).Select(w => w.Cell).ToArray();
+            HashSet<int> taken = new HashSet<int>();
+            int seats = CoopSeats.Count();
+            for (int i = 0; i < seats; ++i)
+            {
+                int? cell = (i < starts.Length ? starts[i] : null) ?? HomeCell;
+                while (cell.HasValue && !taken.Add(cell.Value)) ++cell;
+                if (cell.HasValue) yield return cell.Value;
+            }
+        }
+
+        /// <summary>The climate the lobby knows a theatre by: its own name, or for a mod's theatre the stock one its name ends in.</summary>
+        private static string LobbyClimate(string theater)
+        {
+            string name = theater.ToUpperInvariant();
+            return new[] { "TEMPERATE", "WINTER", "DESERT", "SNOW", "INTERIOR" }.FirstOrDefault(c => name.EndsWith(c)) ?? name;
+        }
+
         private void SaveJSON(JsonTextWriter writer)
         {
             writer.WriteStartObject();
@@ -4377,10 +4415,17 @@ namespace MobiusEditor.RedAlert
             writer.WritePropertyName("MapTileHeight");
             writer.WriteValue(Map.MapSection.Height);
             writer.WritePropertyName("Theater");
-            writer.WriteValue(Map.MapSection.Theater.Name.ToUpper());
+            writer.WriteValue(LobbyClimate(Map.MapSection.Theater.Name));
             writer.WritePropertyName("Waypoints");
             writer.WriteStartArray();
-            if (!Map.BasicSection.SoloMission)
+            if (!Map.BasicSection.SoloMission && IsCoopMission)
+            {
+                foreach (int cell in CoopStartCells())
+                {
+                    writer.WriteValue(cell);
+                }
+            }
+            else if (!Map.BasicSection.SoloMission)
             {
                 foreach (Waypoint waypoint in Map.Waypoints.Where(w => w.Flags.HasFlag(WaypointFlag.PlayerStart)
                     && w.Cell.HasValue && Map.Metrics.GetLocation(w.Cell.Value, out Point p) && Map.Bounds.Contains(p)))
@@ -4489,7 +4534,9 @@ namespace MobiusEditor.RedAlert
         }
 
         /// <summary>A mod's co-op mission is a multiplayer map run by its triggers, which may use the player start waypoints for anything.</summary>
-        private bool IsCoopMission => extraSections?["Basic"]?.TryGetValue("IsCoopMode") is string coop && coop.Length > 0 && "YT1".Contains(char.ToUpperInvariant(coop[0]));
+        public bool IsCoopMission => GetExtraValue("Basic", "IsCoopMode") is string coop && coop.Length > 0 && "YT1".Contains(char.ToUpperInvariant(coop[0]));
+
+        public IEnumerable<Model.House> CoopSeats => Map.Houses.Where(h => h.Enabled && h.Type.Name.StartsWith("Multi", StringComparison.OrdinalIgnoreCase));
 
         private int PlayerStartsOutsideBounds() => Map.Waypoints.Count(w => w.Flags.HasFlag(WaypointFlag.PlayerStart) && w.Cell.HasValue
             && Map.Metrics.GetLocation(w.Cell.Value, out Point pt) && !Map.Bounds.Contains(pt));
@@ -4505,6 +4552,23 @@ namespace MobiusEditor.RedAlert
             if (!Map.BasicSection.SoloMission && IsCoopMission && PlayerStartsOutsideBounds() > 0)
             {
                 errors.Add("A player start waypoint of this co-op mission is outside the map bounds.");
+            }
+            if (!Map.BasicSection.SoloMission && IsCoopMission)
+            {
+                int seats = CoopSeats.Count();
+                int?[] starts = Map.Waypoints.Where(w => w.Flags.HasFlag(WaypointFlag.PlayerStart)).Select(w => w.Cell).ToArray();
+                if (!HomeCell.HasValue)
+                {
+                    errors.AddRange(Enumerable.Range(0, seats).Where(i => i >= starts.Length || !starts[i].HasValue)
+                        .Select(i => String.Format("Player {0} of this co-op mission has no player start waypoint (number {1}).", i + 1, i)));
+                }
+                foreach (string outcome in new[] { ActionTypes.TACTION_WIN, ActionTypes.TACTION_LOSE })
+                {
+                    if (!Map.Triggers.Any(t => t.Action1.ActionType == outcome || t.Action2.ActionType == outcome))
+                    {
+                        errors.Add(String.Format("No trigger of this co-op mission has the action \"{0}\", so it can't end that way.", outcome));
+                    }
+                }
             }
             UnitType[] antUnitTypes = Map.UnitTypes.Where(un => un.HasNoRules).ToArray();
             BuildingType[] antBuildingTypes = Map.BuildingTypes.Where(bl => bl.hasNoRules).ToArray();

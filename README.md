@@ -1,6 +1,6 @@
-# C&C Remastered Map Editor (Linux-native)
+# C&C Remastered Map Editor
 
-A Linux-native map editor for Command & Conquer Remastered (Red Alert and Tiberian Dawn) that
+A map editor for Command & Conquer Remastered (Red Alert and Tiberian Dawn), for Linux and Windows, that
 understands mods: vanilla, Tiberian Factions, or any mod that ships an editor manifest.
 
 The core (file formats, codecs, map model, renderer) is derived from Nyerguds' Mobius Map
@@ -23,6 +23,7 @@ dotnet run --project MobiusCli -- render <map> out.png --scale 0.25 --bounds-onl
 dotnet run --project MobiusCli -- save <map> <out>                    # never overwrites the input
 dotnet run --project MobiusCli -- edit <map> --out <path> <operation>...  # place and remove tiles, overlays, objects and waypoints; see below
 dotnet run --project MobiusCli -- expand-mission <map> <spec.json> --out <path>   # scaffold triggers/teamtypes from a pattern spec
+dotnet run --project MobiusCli -- convert-td <map> --out <path> [--side GDI|Nod] --mod <dir>   # a Tiberian Dawn map as a Red Alert one, in a mod's TD theatres and types
 dotnet run --project MobiusCli -- mods                                # installed mods (Mods root + Workshop cache)
 ```
 
@@ -99,9 +100,16 @@ Expansion is all-or-nothing scaffolding: tweak the result in the editor afterwar
 dotnet run --project MobiusEditor.App -- [map] [--game <dir>] [--mod <dir>]...
 ```
 
+Started without options, it asks for the game folder and the mods and keeps the answer; "Game and
+mods…" changes it. Options are used as given and not kept.
+
+Opening a Tiberian Dawn map while editing Red Alert offers to convert it. Settings… has a tab for
+co-op missions and one for rules only the map uses: see [Making a co-op mission](docs/co-op-missions.md).
+Save (Ctrl+S) writes over the open map; the first save of a session keeps the old file as `.bak`.
+
 Tool tabs (Tiles / Terrain / Overlay / Buildings / Units / Infantry / Smudge / Cell trig. /
-Waypoints) with one brush active at a time — left-click paints, right-click erases what that
-brush would paint. Objects place with the toolbar's House. A left click with **no** brush
+Waypoints) with one brush active at a time — left-click paints, the Eraser erases what that
+brush would paint, and right-click puts the brush away. Objects place with the toolbar's House. A left click with **no** brush
 selects the object under the cell for the properties panel (house, strength, direction, order,
 trigger, and the building base/prebuilt/sellable/rebuild extras, with the original editor's
 eligibility rules); holding that click and releasing elsewhere moves the object. Triggers…
@@ -114,3 +122,8 @@ undo step, with a trigger filter box and an in-dialog Check run.
 Deck) and deploys them over Tailscale. On the Deck, desktop mode:
 `~/cnc-map-editor/run-editor.sh` — the game install is autodetected and a deployed Tiberian
 Factions mod is loaded automatically (`--no-mod` opts out).
+
+## Release packages
+
+`./package-release.sh` builds the Windows zip and the Linux tar.gz into `publish/release/`, both
+self-contained and both from the version in `Directory.Build.props`. It uploads nothing.

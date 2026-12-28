@@ -155,6 +155,9 @@ namespace MobiusEditor.Headless
             Directory.EnumerateDirectories(root).FirstOrDefault(d => string.Equals(Path.GetFileName(d), "DATA", StringComparison.OrdinalIgnoreCase));
         private const string TilePatchTexturesMeg = "TEXTURES_PATCHES_SRGB.MEG";
 
+        /// <summary>Points the shared archive, tileset and text managers at this session and a theatre.</summary>
+        public void Claim(TheaterType theater) => PrepareTheater(theater);
+
         private void PrepareTheater(TheaterType theater)
         {
             Globals.TheArchiveManager = Archives;
@@ -211,9 +214,9 @@ namespace MobiusEditor.Headless
             bool redAlertMap = RedAlert.GamePluginRA.CheckForRAMap(ini);
             string name = Path.GetFileName(mapPath);
             if (GameType != GameType.RedAlert && redAlertMap)
-                throw new InvalidOperationException(name + " is a Red Alert map; start with --game-type RA to open it.");
+                throw new OtherGameMapException(name + " is a Red Alert map; start with --game-type RA to open it.", GameType.RedAlert);
             if (GameType == GameType.RedAlert && !redAlertMap && !INITools.CheckForIniInfo(ini, "MapPack") && SiblingBin(mapPath) != null)
-                throw new InvalidOperationException(name + " is a Tiberian Dawn map; start with --game-type TD to open it.");
+                throw new OtherGameMapException(name + " is a Tiberian Dawn map; start with --game-type TD to open it.", GameType.TiberianDawn);
         }
 
         /// <summary>Loads a map, pointing the archive and tileset managers at its theater first.</summary>

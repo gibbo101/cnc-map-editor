@@ -37,10 +37,18 @@ namespace MobiusEditor.App
 
         public MainWindow() : this(Array.Empty<string>()) { }
 
-        public MainWindow(string[] args)
+        private readonly string settingsFile;
+        private EditorChoice choice;
+
+        /// <summary>The settings file keeps the choice of game and mods between runs.</summary>
+        public MainWindow(string[] args, string settingsFile = null)
         {
+            this.settingsFile = settingsFile ?? EditorChoice.DefaultFile;
             InitializeComponent();
-            NewButton.Click += (s, e) => OpenNewMapDialog();
+            Title = AppName;
+            ModsButton.Click += async (s, e) => await ChooseGameAndModsAsync();
+            SaveButton.Click += async (s, e) => await SaveAsync();
+            NewButton.Click += async (s, e) => { if (await MayDiscardAsync()) OpenNewMapDialog(); };
             OpenButton.Click += async (s, e) => await OpenAsync();
             SaveAsButton.Click += async (s, e) => await SaveAsAsync();
             ZoomInButton.Click += (s, e) => Zoom(2.0);
@@ -84,34 +92,43 @@ namespace MobiusEditor.App
             Opened += (s, e) => StartSession(args);
         }
 
+        /// <summary>The editor's name and version.</summary>
+        public static string AppName { get; } = "C&C Map Editor " + typeof(MainWindow).Assembly.GetName().Version.ToString(3);
+
         /// <summary>
-        /// Game install autodetected from Steam; mods from --mod arguments, in order. The
-        /// session load (many seconds of archive parsing) runs off the UI thread so the
-        /// window paints immediately with a status line instead of sitting frozen and blank.
+        /// Starts on the command line's choice of game and mods, else on the kept one, else asks for it.
         /// </summary>
         private async void StartSession(string[] args)
         {
             try
             {
-                string game = null;
-                MobiusEditor.Model.GameType gameType = MobiusEditor.Model.GameType.RedAlert;
-                List<string> mods = new List<string>();
-                for (int i = 0; i < args.Length; i++)
+                EditorChoice start = EditorChoice.FromArguments(args, out bool complete);
+                string map = start.MapPath;
+                if (complete)
                 {
-                    if (args[i] == "--game" && i + 1 < args.Length) game = args[++i];
-                    else if (args[i] == "--mod" && i + 1 < args.Length) mods.Add(args[++i]);
-                    else if (args[i] == "--game-type" && i + 1 < args.Length)
-                    {
-                        string name = args[++i].ToUpperInvariant();
-                        if (name != "RA" && name != "TD") { StatusLabel.Text = "Unknown --game-type " + name + " (RA or TD)."; return; }
-                        if (name == "TD") gameType = MobiusEditor.Model.GameType.TiberianDawn;
-                    }
+                    start.GameDir = start.GameDir ?? EditorChoice.FindGame();
+                    if (start.GameDir == null) { StatusLabel.Text = "Game install not found; choose it under Game and mods."; return; }
                 }
-                game = game ?? SteamAssist.TryGetSteamGameFolder(MobiusEditor.Program.RemasterSteamId, "TiberianDawn.dll", "RedAlert.dll");
-                if (game == null) { StatusLabel.Text = "Game install not found; start with --game <dir>."; return; }
-                StatusLabel.Text = "Loading game data…";
-                ShowBusy("Loading game data…");
-                session = await System.Threading.Tasks.Task.Run(() => new EditorSession(game, gameType, mods));
+                else start = EditorChoice.Load(settingsFile);
+                if (start != null) await StartWithAsync(start, map);
+                else await ChooseGameAndModsAsync(map);
+            }
+            catch (Exception ex) { StatusLabel.Text = "Failed to start: " + ex.Message; HideBusy(); }
+        }
+
+        /// <summary>
+        /// Loads the game data (many seconds of archive parsing) off the UI thread, so the window paints at once.
+        /// </summary>
+        private async System.Threading.Tasks.Task StartWithAsync(EditorChoice start, string map = null)
+        {
+            StatusLabel.Text = "Loading game data…";
+            ShowBusy("Loading game data…");
+            ModsButton.IsEnabled = NewButton.IsEnabled = OpenButton.IsEnabled = false;
+            try
+            {
+                CloseMap();
+                session = await System.Threading.Tasks.Task.Run(() => new EditorSession(start.GameDir, start.GameType, start.Mods));
+                choice = start;
                 document = new MapDocument(session);
                 // Edits fire Changed on the UI thread; background map opens fire it from the loader thread.
                 document.Changed += (s, e) =>
@@ -119,13 +136,71 @@ namespace MobiusEditor.App
                     if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Refresh();
                     else Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
                 };
-                NewButton.IsEnabled = true;
-                StatusLabel.Text = "Game: " + game + (mods.Count == 0 ? "" : "; mods: " + string.Join(", ", mods.Select(Path.GetFileName)));
-                string map = args.FirstOrDefault(a => !a.StartsWith("--") && File.Exists(a));
+                StatusLabel.Text = "Game: " + start.GameDir + (start.Mods.Count == 0 ? "" : "; mods: " + string.Join(", ", start.Mods.Select(m => ModDiscovery.Read(m)?.Name ?? Path.GetFileName(m))));
                 if (map != null) await OpenInBackground(map);
-                else HideBusy();
             }
-            catch (Exception ex) { StatusLabel.Text = "Failed to start: " + ex.Message; HideBusy(); }
+            finally
+            {
+                ModsButton.IsEnabled = true;
+                NewButton.IsEnabled = OpenButton.IsEnabled = document != null;
+                HideBusy();
+            }
+        }
+
+        /// <summary>Empties the window for another session; its map is gone.</summary>
+        private void CloseMap()
+        {
+            foreach (Window dialog in OwnedWindows.ToList()) dialog.Close();
+            DeselectAll();
+            MapImage.Source = null;
+            BoundsBorder.IsVisible = GhostBorder.IsVisible = false;
+            document?.Dispose();
+            document = null;
+            paletteForPlugin = fittedForPlugin = null;
+            SaveButton.IsEnabled = SaveAsButton.IsEnabled = ZoomInButton.IsEnabled = ZoomOutButton.IsEnabled = false;
+            TriggersButton.IsEnabled = TeamsButton.IsEnabled = SettingsButton.IsEnabled = EraserButton.IsEnabled = false;
+            UndoButton.IsEnabled = RedoButton.IsEnabled = HouseCombo.IsEnabled = false;
+            TitleLabel.Text = "No map";
+            Title = AppName;
+        }
+
+        /// <summary>Asks for the game and mods, then starts on them and keeps the choice.</summary>
+        private async System.Threading.Tasks.Task ChooseGameAndModsAsync(string map = null)
+        {
+            if (!await MayDiscardAsync()) return;
+            GameAndModsWindow dialog = new GameAndModsWindow(choice);
+            await dialog.ShowDialog(this);
+            if (dialog.Result == null)
+            {
+                if (document == null) StatusLabel.Text = "Choose the game and mods to begin.";
+                return;
+            }
+            try
+            {
+                await StartWithAsync(dialog.Result, map);
+                choice.Save(settingsFile);
+            }
+            catch (Exception ex) { StatusLabel.Text = "Failed to start: " + ex.Message; }
+        }
+
+        /// <summary>True when nothing would be lost, or the user agrees to lose it.</summary>
+        private async System.Threading.Tasks.Task<bool> MayDiscardAsync()
+        {
+            if (document == null || !document.HasUnsavedChanges) return true;
+            DiscardWindow dialog = new DiscardWindow(document.Title);
+            await dialog.ShowDialog(this);
+            return dialog.Discard;
+        }
+
+        private bool closing;
+        protected override async void OnClosing(WindowClosingEventArgs e)
+        {
+            base.OnClosing(e);
+            if (closing || document == null || !document.HasUnsavedChanges) return;
+            e.Cancel = true;
+            if (!await MayDiscardAsync()) return;
+            closing = true;
+            Close();
         }
 
         /// <summary>Loads a map off the UI thread; the theater switch alone takes seconds on first use.</summary>
@@ -137,17 +212,32 @@ namespace MobiusEditor.App
             {
                 await System.Threading.Tasks.Task.Run(() => document.Open(path));
             }
+            catch (OtherGameMapException ex)
+            {
+                bool tiberianDawn = ex.MapGame == MobiusEditor.Model.GameType.TiberianDawn;
+                StatusLabel.Text = Path.GetFileName(path) + " is a " + (tiberianDawn ? "Tiberian Dawn" : "Red Alert") + " map. To edit it as one, choose that game under Game and mods.";
+                if (tiberianDawn) OpenImportDialog(path);
+            }
             catch (Exception ex) { StatusLabel.Text = "Open failed: " + ex.Message; }
             finally { HideBusy(); }
         }
 
+        /// <summary>Offers to convert a Tiberian Dawn map; returned for the headless tests.</summary>
+        public ImportWindow OpenImportDialog(string path)
+        {
+            ImportWindow dialog = new ImportWindow(document, path);
+            dialog.Show(this);
+            return dialog;
+        }
+
         private async System.Threading.Tasks.Task OpenAsync()
         {
-            if (document == null) return;
+            if (document == null || !await MayDiscardAsync()) return;
             IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = "Open map",
                 AllowMultiple = false,
+                SuggestedStartLocation = await MapsFolderAsync(),
                 FileTypeFilter = new[] { new FilePickerFileType("Maps") { Patterns = new[] { "*.mpr", "*.ini", "*.MPR", "*.INI" } } },
             });
             string path = files.FirstOrDefault()?.TryGetLocalPath();
@@ -155,14 +245,46 @@ namespace MobiusEditor.App
             await OpenInBackground(path);
         }
 
+        /// <summary>The open map's folder, else the one the lobby lists a player's own maps from.</summary>
+        private async System.Threading.Tasks.Task<IStorageFolder> MapsFolderAsync()
+        {
+            string folder = document?.Path != null ? Path.GetDirectoryName(Path.GetFullPath(document.Path)) : EditorChoice.CustomMapsFolder(session.GameType);
+            return folder != null && Directory.Exists(folder) ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
+        }
+
+        private async System.Threading.Tasks.Task SaveAsync()
+        {
+            if (document == null || !document.IsOpen) return;
+            if (document.Path == null) await SaveAsAsync();
+            else SaveTo(document.Path);
+        }
+
         private async System.Threading.Tasks.Task SaveAsAsync()
         {
             if (document == null || !document.IsOpen) return;
-            IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Save map as", SuggestedFileName = Path.GetFileName(document.Path) });
+            bool lobbyMap = session.GameType == MobiusEditor.Model.GameType.RedAlert && !document.Map.BasicSection.SoloMission;
+            // The game makes this folder only with the player's first map of its own.
+            if (document.Path == null && lobbyMap && EditorChoice.CustomMapsFolder(session.GameType) is string maps) Directory.CreateDirectory(maps);
+            string extension = document.Path != null ? Path.GetExtension(document.Path).TrimStart('.') : lobbyMap ? "mpr" : "ini";
+            string name = document.Path != null ? Path.GetFileName(document.Path) : string.Concat(document.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ':' ? '-' : c)) + "." + extension;
+            IStorageFile file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save map as",
+                SuggestedFileName = name,
+                DefaultExtension = extension,
+                SuggestedStartLocation = await MapsFolderAsync(),
+            });
             string path = file?.TryGetLocalPath();
-            if (path == null) return;
-            if (document.Path != null && string.Equals(Path.GetFullPath(path), Path.GetFullPath(document.Path), StringComparison.Ordinal)) { StatusLabel.Text = "Refusing to overwrite the open map; choose a new name."; return; }
-            try { document.Save(path); StatusLabel.Text = "Saved " + path; }
+            if (path != null) SaveTo(path);
+        }
+
+        private void SaveTo(string path)
+        {
+            try
+            {
+                document.Save(path);
+                StatusLabel.Text = "Saved " + path + (document.Warnings is string warnings ? Environment.NewLine + warnings : "");
+            }
             catch (Exception ex) { StatusLabel.Text = "Save failed: " + ex.Message; }
         }
 
@@ -710,6 +832,7 @@ namespace MobiusEditor.App
                 if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Shift)) { document.Redo(); e.Handled = true; return; }
                 if (e.Key == Key.Z) { document.Undo(); e.Handled = true; return; }
                 if (e.Key == Key.Y) { document.Redo(); e.Handled = true; return; }
+                if (e.Key == Key.S) { _ = SaveAsync(); e.Handled = true; return; }
             }
             // WASD and arrow keys pan the map — unless the user is typing or browsing a list.
             if (document != null && document.IsOpen && e.KeyModifiers == KeyModifiers.None && !FocusIsInInputControl())
@@ -772,9 +895,9 @@ namespace MobiusEditor.App
             if (document == null || !document.IsOpen) return;
             if (!FitToViewport()) return;
             TitleLabel.Text = document.Title;
-            Title = document.Title + " — C&C Map Editor";
+            Title = document.Title + " — " + AppName;
             ZoomLabel.Text = (document.Scale * 100).ToString("0.#") + "%";
-            SaveAsButton.IsEnabled = ZoomInButton.IsEnabled = ZoomOutButton.IsEnabled = true;
+            SaveButton.IsEnabled = SaveAsButton.IsEnabled = ZoomInButton.IsEnabled = ZoomOutButton.IsEnabled = true;
             TriggersButton.IsEnabled = TeamsButton.IsEnabled = SettingsButton.IsEnabled = EraserButton.IsEnabled = true;
             UndoButton.IsEnabled = document.CanUndo;
             RedoButton.IsEnabled = document.CanRedo;

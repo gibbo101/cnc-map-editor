@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
+using MobiusEditor.Interface;
 using MobiusEditor.Model;
 using MobiusEditor.Shell;
 using RA = MobiusEditor.RedAlert;
@@ -108,11 +109,17 @@ namespace MobiusEditor.App
             HouseCombo.SelectionChanged += (s, e) => ShowHouse(houses.NameAt(HouseCombo.SelectedIndex));
             HouseCombo.SelectedIndex = 0;
 
+            ShowCoop();
+            rulesAsOpened = Lines(document.Plugin.GetExtraIniText());
+            RulesBox.Text = rulesAsOpened;
+
             OkButton.Click += (s, e) =>
             {
                 StoreShownHouse();
+                if (!RulesAccepted()) return;
                 document.EditMapSettings(() =>
                 {
+                    if (RulesChanged) document.Plugin.SetExtraIniText(RulesBox.Text, out _, out _);
                     basic.Name = NameBox.Text;
                     basic.Author = AuthorBox.Text;
                     if (players.NameAt(PlayerCombo.SelectedIndex) is string player) basic.Player = player;
@@ -163,10 +170,71 @@ namespace MobiusEditor.App
                             ra.PlayerControl = v.PlayerControl;
                         }
                     }
+                    if (coop != null && StoreCoop()) coop.Apply((ICoopMap)document.Plugin);
                 });
                 Close();
             };
             CancelButton.Click += (s, e) => Close();
+        }
+
+        private CoopSettings coop;
+        private string rulesAsOpened, rulesWarnedAbout;
+        private static readonly string[] SideLabels = CoopSettings.Sides.Select(side => side ?? "The player's choice").ToArray();
+
+        private void ShowCoop()
+        {
+            coop = document.Plugin is ICoopMap map ? CoopSettings.Read(map) : null;
+            CoopTab.IsVisible = coop != null;
+            if (coop == null) return;
+            CoopCheck.IsChecked = CoopPanel.IsEnabled = coop.IsCoop;
+            CoopCheck.IsCheckedChanged += (s, e) => CoopPanel.IsEnabled = CoopCheck.IsChecked == true;
+            SeatsNud.Value = coop.Seats;
+            for (int i = 0; i < CoopSettings.MaxSeats; i++)
+            {
+                string side = coop.SeatSides[i];
+                int known = Array.FindIndex(CoopSettings.Sides, x => string.Equals(x, side, StringComparison.OrdinalIgnoreCase));
+                ComboBox sides = new ComboBox { ItemsSource = known >= 0 ? SideLabels : SideLabels.Append(side).ToArray(), SelectedIndex = known >= 0 ? known : SideLabels.Length, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+                Grid row = new Grid { ColumnDefinitions = new ColumnDefinitions("130,*"), IsVisible = i < coop.Seats };
+                row.Children.Add(new TextBlock { Text = "Player " + (i + 1), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+                Grid.SetColumn(sides, 1);
+                row.Children.Add(sides);
+                SeatsPanel.Children.Add(row);
+            }
+            SeatsNud.ValueChanged += (s, e) =>
+            {
+                for (int i = 0; i < SeatsPanel.Children.Count; i++) SeatsPanel.Children[i].IsVisible = i < (SeatsNud.Value ?? 2);
+            };
+        }
+
+        /// <summary>Takes over what the co-op tab shows; false when it is as it was opened.</summary>
+        private bool StoreCoop()
+        {
+            bool changed = coop.IsCoop != (CoopCheck.IsChecked == true) || coop.Seats != (int)(SeatsNud.Value ?? coop.Seats);
+            coop.IsCoop = CoopCheck.IsChecked == true;
+            coop.Seats = (int)(SeatsNud.Value ?? coop.Seats);
+            for (int i = 0; i < CoopSettings.MaxSeats; i++)
+            {
+                int index = ((Grid)SeatsPanel.Children[i]).Children.OfType<ComboBox>().First().SelectedIndex;
+                string side = index < 0 || index >= CoopSettings.Sides.Length ? coop.SeatSides[i] : CoopSettings.Sides[index];
+                changed |= !string.Equals(side, coop.SeatSides[i], StringComparison.OrdinalIgnoreCase);
+                coop.SeatSides[i] = side;
+            }
+            return changed;
+        }
+
+        private static string Lines(string text) => (text ?? "").Replace("\r\n", "\n");
+        private bool RulesChanged => Lines(RulesBox.Text) != rulesAsOpened;
+
+        /// <summary>Shows what is wrong with changed rules once; pressing OK again takes them as they are.</summary>
+        private bool RulesAccepted()
+        {
+            if (!RulesChanged || RulesBox.Text == rulesWarnedAbout) return true;
+            IEnumerable<string> notes = document.Plugin.TestSetExtraIniText(RulesBox.Text, SoloCheck.IsChecked == true, ExpansionCheck.IsChecked == true, out _);
+            if (notes != null && !notes.Any()) return true;
+            Tabs.SelectedItem = RulesTab;
+            RulesNotes.Text = notes == null ? "These rules can't be read. Each line belongs under a [Section] and looks like Key=Value." : string.Join("\n", notes) + "\nPress OK again to keep them anyway.";
+            if (notes != null) rulesWarnedAbout = RulesBox.Text;
+            return false;
         }
 
         /// <summary>Offers the choices and selects the map's value, adding it when the list lacks it so OK keeps it.</summary>

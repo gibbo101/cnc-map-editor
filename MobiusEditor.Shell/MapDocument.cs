@@ -44,6 +44,8 @@ namespace MobiusEditor.Shell
         {
             Plugin = Session.Load(path, out string[] notes);
             Path = path;
+            backedUp = false;
+            Plugin.Dirty = false;
             LoadNotes = notes;
             undoRedo.Clear();
             ResetStroke();
@@ -73,12 +75,41 @@ namespace MobiusEditor.Shell
                 Plugin.Map.Size = new Size(w, h);
             }
             Path = null;
+            Plugin.Dirty = false;
             LoadNotes = notes;
             undoRedo.Clear();
             ResetStroke();
             InvalidateRenderCache();
             Changed?.Invoke(this, EventArgs.Empty);
         }
+
+        /// <summary>Opens a Tiberian Dawn map as a new, unsaved Red Alert one.</summary>
+        public void ImportTiberianDawn(string path, bool playersAreNod)
+        {
+            string theater = Map?.Theater.Name;
+            try
+            {
+                Plugin = TiberianDawnImport.Convert(Session, path, playersAreNod, out string[] notes);
+                LoadNotes = notes;
+            }
+            catch when (theater != null)
+            {
+                // The attempt took the shared managers; the open map needs them back.
+                Session.Claim(Map.Theater);
+                throw;
+            }
+            Path = null;
+            undoRedo.Clear();
+            ResetStroke();
+            InvalidateRenderCache();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Whether closing the map now would lose work.</summary>
+        public bool HasUnsavedChanges => Plugin != null && Plugin.Dirty;
+
+        /// <summary>What the game would trip over in the open map though it can be saved; null when there is nothing.</summary>
+        public string Warnings => string.IsNullOrWhiteSpace(Plugin?.Validate(FileType.None, false, true)) ? null : Plugin.Validate(FileType.None, false, true).Trim();
 
         private sealed class UndoRedoArgs : EventArgs, IUndoRedoEventArgs<MapDocument>
         {
@@ -799,7 +830,7 @@ namespace MobiusEditor.Shell
         /// <summary>Every settable [Basic] and house setting plus the briefing; houses are keyed by name.</summary>
         private Dictionary<string, object> SnapshotSettings()
         {
-            Dictionary<string, object> snapshot = new Dictionary<string, object> { ["Briefing"] = Map.BriefingSection.Briefing };
+            Dictionary<string, object> snapshot = new Dictionary<string, object> { ["Briefing"] = Map.BriefingSection.Briefing, ["Extra"] = Plugin.GetExtraIniText() };
             foreach (PropertyInfo p in SettableProperties(Map.BasicSection)) snapshot["Basic." + p.Name] = p.GetValue(Map.BasicSection);
             foreach (House house in Map.Houses)
             {
@@ -816,6 +847,7 @@ namespace MobiusEditor.Shell
                 foreach (PropertyInfo p in SettableProperties(house)) p.SetValue(house, snapshot["House." + house.Type.Name + "." + p.Name]);
             }
             Map.BriefingSection.Briefing = (string)snapshot["Briefing"];
+            if (Plugin.GetExtraIniText() != (string)snapshot["Extra"]) Plugin.SetExtraIniText((string)snapshot["Extra"], out _, out _);
         }
 
         private static IEnumerable<PropertyInfo> SettableProperties(object o) =>
@@ -1277,13 +1309,28 @@ namespace MobiusEditor.Shell
             return s;
         }
 
+        private bool backedUp;
+
+        /// <summary>The map file and, for Tiberian Dawn, the ground beside it.</summary>
+        private IEnumerable<string> MapFiles(string path) =>
+            new[] { path, System.IO.Path.ChangeExtension(path, ".bin") }.Where((f, i) => i == 0 || (Session.GameType == GameType.TiberianDawn && System.IO.File.Exists(f)));
+
+        /// <summary>Writes the map. The first save over an existing file keeps what it held as <c>.bak</c>.</summary>
         public void Save(string path)
         {
             if (Plugin == null) throw new InvalidOperationException("No map is open.");
             // The plugin's Save silently writes nothing when validation fails; surface it instead.
             string problems = Plugin.Validate(FileType.INI, false, false);
             if (!string.IsNullOrWhiteSpace(problems)) throw new InvalidOperationException(problems.Trim());
+            bool ownFile = Path != null && string.Equals(System.IO.Path.GetFullPath(path), System.IO.Path.GetFullPath(Path), StringComparison.Ordinal);
+            if (!ownFile) backedUp = false;
+            if (!backedUp && System.IO.File.Exists(path))
+            {
+                foreach (string file in MapFiles(path)) System.IO.File.Copy(file, file + ".bak", true);
+            }
+            backedUp = true;
             Plugin.Save(path, FileType.INI);
+            Plugin.Dirty = false;
             // A mod may colour houses by the map's file name.
             if (!string.Equals(System.IO.Path.GetFileName(Path), System.IO.Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)) InvalidateRenderCache();
             Path = path;

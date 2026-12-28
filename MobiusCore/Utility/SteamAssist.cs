@@ -227,6 +227,7 @@ namespace MobiusEditor.Utility
             return null;
         }
 
+        /// <summary>The first registered folder that holds a Steam library; an entry can outlive a moved install.</summary>
         private static string GetSteamFolderFromRegistry()
         {
             foreach ((string hive, string key, string value) in new[] { ("HKLM", @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"), ("HKLM", @"SOFTWARE\Valve\Steam", "InstallPath"), ("HKCU", @"SOFTWARE\Valve\Steam", "SteamPath") })
@@ -237,7 +238,7 @@ namespace MobiusEditor.Utility
                     using (Microsoft.Win32.RegistryKey k = root.OpenSubKey(key))
                     {
                         object path = k?.GetValue(value);
-                        if (path != null) return path.ToString();
+                        if (path != null && Directory.Exists(Path.Combine(path.ToString(), "steamapps"))) return path.ToString();
                     }
                 }
                 catch { /* Try the next location. */ }

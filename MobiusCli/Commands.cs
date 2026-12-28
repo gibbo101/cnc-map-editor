@@ -136,6 +136,22 @@ namespace MobiusCli
             return 0;
         }
 
+        /// <summary>Makes a Red Alert map of a Tiberian Dawn one, for a mod that has Tiberian Dawn's theatres and types.</summary>
+        public static int ConvertTiberianDawn(Invocation inv, EditorSession session, TextWriter o)
+        {
+            string mapPath = MapArg(inv);
+            string outPath = inv.Option("out") ?? throw new ArgumentException("convert-td needs --out <path>");
+            if (File.Exists(outPath)) throw new ArgumentException("refusing to overwrite existing file " + outPath);
+            string side = inv.Option("side", "GDI").ToUpperInvariant();
+            if (side != "GDI" && side != "NOD") throw new ArgumentException("--side is GDI or Nod");
+            if (session.GameType != GameType.RedAlert) throw new ArgumentException("convert-td makes a Red Alert map; leave out --game-type TD");
+            IGamePlugin plugin = TiberianDawnImport.Convert(session, mapPath, side == "NOD", out string[] notes);
+            foreach (string n in notes) o.WriteLine("note: " + n);
+            WriteMap(plugin, outPath);
+            o.WriteLine($"converted {mapPath} to theater {plugin.Map.Theater.Name}; wrote {outPath}");
+            return 0;
+        }
+
         /// <summary>
         /// Expands a JSON mission spec (patterns + raw rows) into the map's triggers and
         /// teamtypes, and saves to --out (never the input). Refused entirely — nothing

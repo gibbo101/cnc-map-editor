@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MobiusEditor.App.DiscardWindow"
+        WindowStartupLocation="CenterOwner"
+        Title="Unsaved changes" Width="380" SizeToContent="Height">
+  <StackPanel Margin="10" Spacing="10">
+    <TextBlock Name="MessageLabel" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+      <Button Name="DiscardButton" Content="Discard changes" />
+      <Button Name="KeepButton" Content="Keep editing" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

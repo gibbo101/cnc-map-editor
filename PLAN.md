@@ -248,7 +248,36 @@ Wine.** It would not inform the native build at all, nothing is blocked today th
 would unblock (campaign authoring is deferred behind the AI milestone), and a working stopgap
 would only tempt the native editor to slip. Not part of the plan.
 
-## RESUME HERE (2026-12-22 — saves are faithful; objects from the CLI; house names)
+## RESUME HERE (2026-12-28 — Windows, downloads and co-op missions)
+
+**Why:** the author of TF's co-op maps wants to make co-op missions on Windows, from Tiberian Dawn's.
+
+**Done:**
+- The editor runs on Windows. Started without options it asks for the game folder and the mods
+  (`GameAndModsWindow`, `EditorChoice`) and keeps the answer. Mods that define the same types can't
+  be ticked together, and the newest is suggested.
+- `TiberianDawnImport` turns a TD map into a RA one in the mod's theatre and types: Open… offers it,
+  `cncmap convert-td` does it from the shell. Triggers and team types aren't converted. All 107 of
+  EA's maps convert, and the ground matches TF's own converter but for 28 cells.
+- Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
+  start, win or lose, and its `.json` lists one start per player, as the lobby counts them.
+- Save, Ctrl+S, a `.bak` of the file's previous content, and a question before unsaved work is lost.
+- `package-release.sh` builds both downloads from the version in `Directory.Build.props`.
+  `docs/co-op-missions.md` is the author's guide and ships in both.
+
+- A map offers only the tiles the game draws on its theatre: TF's `td…` tiles on its TD theatres and
+  nowhere else, Red Alert's own on Red Alert's theatres. TF sends anything else as clear ground.
+  Tiles already in a map stay.
+
+**Not verified:** real Windows. The Windows build ran under Proton's Wine only. No converted map was
+played in the game.
+
+**Next:** Luke tries the Windows zip, then the GitHub release and the README's download links, which
+wait for his yes. Putting several TD maps into one map has no tool yet.
+
+---
+
+## Earlier (2026-12-22 — saves are faithful; objects from the CLI; house names)
 
 **Priority unchanged (Luke, 2026-12-21):** the next TF release is the campaigns (co-op, Dust, TD's
 and RA's own). The campaigns session owns TF's repo and its `campaigns` worktree: send it diffs,

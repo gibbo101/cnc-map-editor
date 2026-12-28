@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MobiusEditor.App.ImportWindow"
+        WindowStartupLocation="CenterOwner"
+        Title="Tiberian Dawn map" Width="480" SizeToContent="Height">
+  <DockPanel Margin="10">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,10,0,0">
+      <Button Name="OkButton" Content="Convert" MinWidth="80" />
+      <Button Name="CancelButton" Content="Cancel" MinWidth="80" />
+    </StackPanel>
+    <StackPanel Spacing="8">
+      <TextBlock Name="MessageLabel" TextWrapping="Wrap" />
+      <StackPanel Name="SidePanel" Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="The players are" VerticalAlignment="Center" />
+        <RadioButton Name="GdiRadio" Content="GDI" IsChecked="True" />
+        <RadioButton Name="NodRadio" Content="Nod" />
+      </StackPanel>
+      <ProgressBar Name="Progress" IsIndeterminate="True" IsVisible="False" />
+      <ScrollViewer MaxHeight="260">
+        <SelectableTextBlock Name="NotesLabel" TextWrapping="Wrap" IsVisible="False" />
+      </ScrollViewer>
+    </StackPanel>
+  </DockPanel>
+</Window>
