@@ -85,6 +85,46 @@ namespace MobiusEditor.App.Tests
             Assert.True(window.Document.HasUnsavedChanges);
         }
 
+        [AvaloniaFact]
+        public void AnotherMapIsAddedToAConvertedOne()
+        {
+            string map = Path.Combine(TestPaths.GameDir, "Data/CNCDATA/TIBERIAN_DAWN/COMMUNITY/SCMC0EA.INI");
+            MainWindow window = new MainWindow(new[] { map, "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir });
+            window.Show();
+            ImportWindow convert = null;
+            Pump.Until(() => (convert = window.OwnedWindows.OfType<ImportWindow>().FirstOrDefault()) != null, "no offer to convert");
+            Assert.False(window.FindControl<Button>("AddMapButton").IsEnabled);
+            convert.FindControl<CheckBox>("RoomCheck").IsChecked = true;
+            Click(convert, "OkButton");
+            Pump.Until(() => (string)convert.FindControl<Button>("CancelButton").Content == "Close", "the conversion did not end");
+            convert.Close();
+            Assert.Equal(new System.Drawing.Point(1, 1), window.Document.Map.TopLeft);
+            Pump.Until(() => window.FindControl<Button>("AddMapButton").IsEnabled, "no way to add a map");
+            System.Drawing.Size size = window.Document.Map.Size;
+
+            AddMapWindow add = window.OpenAddMapDialog(map);
+            Assert.Contains("experimental", add.Title);
+            Assert.Equal((1 + size.Width, 1), ((int)add.FindControl<NumericUpDown>("XNud").Value, (int)add.FindControl<NumericUpDown>("YNud").Value));
+            Assert.Contains("Nothing is there yet", add.FindControl<TextBlock>("PlaceLabel").Text);
+            Click(add, "TopLeftButton");
+            Assert.Contains("Something is there already", add.FindControl<TextBlock>("PlaceLabel").Text);
+            Click(add, "BottomRightButton");
+            Click(add, "OkButton");
+            add.Close();
+            Assert.True(add.IsVisible);
+            Pump.Until(() => (string)add.FindControl<Button>("CancelButton").Content == "Close", "the adding did not end");
+            Assert.StartsWith("Added", add.FindControl<TextBlock>("MessageLabel").Text);
+            add.Close();
+            Assert.Equal(new System.Drawing.Rectangle(1, 1, 126, 126), window.Document.Map.Bounds);
+            Click(window, "UndoButton");
+            Assert.Equal(size, window.Document.Map.Size);
+
+            AddMapWindow refused = window.OpenAddMapDialog(Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini"));
+            if (refused.FindControl<Button>("OkButton").IsVisible) Click(refused, "OkButton");
+            Pump.Until(() => (string)refused.FindControl<Button>("CancelButton").Content == "Close", "the refusal did not come");
+            Assert.StartsWith("This map can't be added", refused.FindControl<TextBlock>("MessageLabel").Text);
+        }
+
         [AvaloniaTheory]
         [InlineData(true, new[] { "Temperate", "Snow", "Interior", "Desert", "TDTemperate", "Winter" })]
         [InlineData(false, new[] { "Temperate", "Snow", "Interior" })]

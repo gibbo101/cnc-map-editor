@@ -83,13 +83,13 @@ namespace MobiusEditor.Shell
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Opens a Tiberian Dawn map as a new, unsaved Red Alert one.</summary>
-        public void ImportTiberianDawn(string path, bool playersAreNod)
+        /// <summary>Opens a Tiberian Dawn map as a new, unsaved Red Alert one, in the middle or with its playable area at a cell.</summary>
+        public void ImportTiberianDawn(string path, bool playersAreNod, Point? at = null)
         {
             string theater = Map?.Theater.Name;
             try
             {
-                Plugin = TiberianDawnImport.Convert(Session, path, playersAreNod, out string[] notes);
+                Plugin = TiberianDawnImport.Convert(Session, path, playersAreNod, out string[] notes, at);
                 LoadNotes = notes;
             }
             catch when (theater != null)
@@ -101,6 +101,33 @@ namespace MobiusEditor.Shell
             Path = null;
             undoRedo.Clear();
             ResetStroke();
+            InvalidateRenderCache();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Adds another map of the same theatre with its first playable cell at <paramref name="at"/>, as one undo step.</summary>
+        public void AddMap(string path, bool playersAreNod, Point at)
+        {
+            RequireOpen();
+            Map map = Map;
+            IGamePlugin plugin = Plugin;
+            Dictionary<string, object> settingsBefore = SnapshotSettings();
+            MapContents before = new MapContents(map);
+            Action prioritiesBefore = BasePriorities();
+            MapStitch.Add(Session, plugin, path, playersAreNod, at, out string[] notes);
+            LoadNotes = notes;
+            Dictionary<string, object> settingsAfter = SnapshotSettings();
+            MapContents after = new MapContents(map);
+            Action prioritiesAfter = BasePriorities();
+            void Apply(MapContents contents, Dictionary<string, object> settings, Action priorities)
+            {
+                RestoreSettings(settings);
+                contents.Restore(map);
+                priorities();
+                plugin.Dirty = true;
+                InvalidateRenderCache();
+            }
+            undoRedo.Track(_ => Apply(before, settingsBefore, prioritiesBefore), _ => Apply(after, settingsAfter, prioritiesAfter), this);
             InvalidateRenderCache();
             Changed?.Invoke(this, EventArgs.Empty);
         }

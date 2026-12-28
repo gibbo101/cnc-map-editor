@@ -15,6 +15,7 @@
         <RadioButton Name="GdiRadio" Content="GDI" IsChecked="True" />
         <RadioButton Name="NodRadio" Content="Nod" />
       </StackPanel>
+      <CheckBox Name="RoomCheck" Content="Put it in the top left corner, to add more maps beside it (experimental)" />
       <ProgressBar Name="Progress" IsIndeterminate="True" IsVisible="False" />
       <ScrollViewer MaxHeight="260">
         <SelectableTextBlock Name="NotesLabel" TextWrapping="Wrap" IsVisible="False" />

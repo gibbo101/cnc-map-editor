@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using MobiusCli;
 using MobiusCore.Tests;
 using Xunit;
@@ -28,6 +29,24 @@ namespace MobiusCli.Tests
             (code, _, stderr) = Run(args);
             Assert.Equal(1, code);
             Assert.Contains("refusing to overwrite", stderr);
+        }
+
+        [Fact]
+        public void StitchPutsASecondMapBesideTheFirst()
+        {
+            string first = TestPaths.Output("cli-stitch-first.mpr"), both = TestPaths.Output("cli-stitch-both.mpr");
+            File.Delete(first);
+            File.Delete(both);
+            string[] with = { "--game", TestPaths.GameDir, "--mod", TestPaths.ModDir };
+            (int code, _, string stderr) = Run(with.Prepend(first).Prepend("--out").Prepend("1,1").Prepend("--at").Prepend(TiberianDawnSessionTests.CommunityMap).Prepend("convert-td").ToArray());
+            Assert.True(code == 0, stderr);
+            string stdout;
+            (code, stdout, stderr) = Run(with.Prepend(both).Prepend("--out").Prepend(TiberianDawnSessionTests.CommunityMap).Prepend(first).Prepend("stitch").ToArray());
+            Assert.True(code == 0, stderr);
+            System.Drawing.Size size = MobiusEditor.Headless.MapStitch.PlayableSize(TiberianDawnSessionTests.CommunityMap);
+            Assert.Contains($"at {1 + size.Width},1", stdout);
+            Assert.Contains("experimental", stdout);
+            Assert.Equal(new System.Drawing.Size(size.Width * 2, size.Height), MobiusEditor.Headless.MapStitch.PlayableSize(both));
         }
     }
 }

@@ -206,17 +206,23 @@ namespace MobiusEditor.Headless
             return errors;
         }
 
-        /// <summary>A map read as the other game's loses most of its content, so it isn't opened at all.</summary>
-        private void RefuseOtherGame(string mapPath)
+        /// <summary>The game a map file is for, as far as this session's game leaves a choice.</summary>
+        public GameType GameOf(string mapPath)
         {
             INI ini = new INI();
             ini.Parse(File.ReadAllText(mapPath));
             bool redAlertMap = RedAlert.GamePluginRA.CheckForRAMap(ini);
-            string name = Path.GetFileName(mapPath);
-            if (GameType != GameType.RedAlert && redAlertMap)
-                throw new OtherGameMapException(name + " is a Red Alert map; start with --game-type RA to open it.", GameType.RedAlert);
-            if (GameType == GameType.RedAlert && !redAlertMap && !INITools.CheckForIniInfo(ini, "MapPack") && SiblingBin(mapPath) != null)
-                throw new OtherGameMapException(name + " is a Tiberian Dawn map; start with --game-type TD to open it.", GameType.TiberianDawn);
+            if (GameType != GameType.RedAlert) return redAlertMap ? GameType.RedAlert : GameType;
+            return !redAlertMap && !INITools.CheckForIniInfo(ini, "MapPack") && SiblingBin(mapPath) != null ? GameType.TiberianDawn : GameType;
+        }
+
+        /// <summary>A map read as the other game's loses most of its content, so it isn't opened at all.</summary>
+        private void RefuseOtherGame(string mapPath)
+        {
+            GameType game = GameOf(mapPath);
+            if (game == GameType) return;
+            bool redAlert = game == GameType.RedAlert;
+            throw new OtherGameMapException(Path.GetFileName(mapPath) + (redAlert ? " is a Red Alert map; start with --game-type RA to open it." : " is a Tiberian Dawn map; start with --game-type TD to open it."), game);
         }
 
         /// <summary>Loads a map, pointing the archive and tileset managers at its theater first.</summary>

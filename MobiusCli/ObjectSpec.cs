@@ -49,7 +49,7 @@ namespace MobiusCli
             throw new ArgumentException($"{kind} has no property '{unknown}' here" + (accepted.Length == 0 ? "" : $"; it takes {string.Join(", ", accepted)}"));
         }
 
-        private static Point ParsePoint(string value)
+        internal static Point ParsePoint(string value)
         {
             string[] parts = value.Split(',');
             if (parts.Length != 2 || !int.TryParse(parts[0], out int x) || !int.TryParse(parts[1], out int y))

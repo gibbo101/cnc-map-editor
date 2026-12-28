@@ -49,7 +49,8 @@ namespace MobiusCli
             + "         [--erase-building|--erase-unit|--erase-infantry|--erase-terrain <x>,<y>] [--set-waypoint <n>@<x>,<y>] [--clear-waypoint <n>]...\n"
             + "         properties: house, strength (1-256), facing (0, 32, 64... or a name), order, trigger; infantry pos (0-4);\n"
             + "         building base (rebuild priority), prebuilt (yes|no), and in RA sellable, rebuild (yes|no)\n"
-            + "       cncmap expand-mission <map> <spec.json> --out <path>\n       cncmap new <out> [--theater <name>] [--grid 256]\n       cncmap convert-td <map> --out <path> [--side GDI|Nod]\n       cncmap mods [--mods-root <dir>] [--no-workshop]";
+            + "       cncmap expand-mission <map> <spec.json> --out <path>\n       cncmap new <out> [--theater <name>] [--grid 256]\n       cncmap convert-td <map> --out <path> [--side GDI|Nod] [--at <x>,<y>]\n"
+            + "       cncmap stitch <map> <map to add> --out <path> [--at <x>,<y>] [--side GDI|Nod]   (experimental)\n       cncmap mods [--mods-root <dir>] [--no-workshop]";
 
         /// <summary>Runs one command; returns the process exit code. Errors go to stderr, results to stdout.</summary>
         public static int Run(string[] args, TextWriter stdout, TextWriter stderr)
@@ -68,6 +69,7 @@ namespace MobiusCli
                     case "edit": return Commands.Edit(inv, OpenSession(inv), stdout);
                     case "expand-mission": return Commands.ExpandMission(inv, OpenSession(inv), stdout);
                     case "new": return Commands.New(inv, OpenSession(inv), stdout);
+                    case "stitch": return Commands.Stitch(inv, OpenSession(inv), stdout);
                     case "convert-td": return Commands.ConvertTiberianDawn(inv, OpenSession(inv), stdout);
                     case null: stderr.WriteLine(Usage); return 2;
                     default: stderr.WriteLine("unknown command: " + inv.Command); stderr.WriteLine(Usage); return 2;

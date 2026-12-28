@@ -20,10 +20,36 @@ then has a Co-op tab.
   to convert it. Ground, trees, Tiberium, walls, buildings, units, waypoints, houses and briefing
   come across, in Tiberian Factions' own types for GDI and Nod. Triggers and team types don't,
   because Red Alert's work differently. The editor lists what it left out, and your file stays as it
-  is. Maps of 128 × 128 cells work too.
+  is. Maps of 128 × 128 cells work too. Some of Tiberian Factions' buildings fill a cell more than
+  Tiberian Dawn's, so in a tight base one may be moved a cell or left out; the list names it and
+  where it stood, and you can place it by hand.
+- **Several maps in one (experimental):** see below.
 
 On the theatres Tiberian Factions adds (TDTemperate, Desert and Winter), the ground is Tiberian Dawn's:
 its tiles start with `td`.
+
+## Put several maps into one (experimental)
+
+This is new and has been tried on few maps, so save often and look the result over.
+
+1. Open the first map. For a Tiberian Dawn one, tick "Put it in the top left corner" when converting,
+   or it sits in the middle and leaves no room.
+2. "Add map…" and choose the next one, from Tiberian Dawn or Red Alert. The editor suggests the first
+   empty place beside what is there; change X and Y or use the corner buttons to put it elsewhere.
+3. Repeat. A map holds 126 × 126 cells, which is room for four missions of 62 × 62.
+
+What to know:
+
+- All the maps need the same theatre.
+- Only the added map's playable area comes in, and the open map's playable area grows to hold it.
+- Where the two overlap, the added ground replaces what was there, and what already stood there stays.
+- Waypoints keep their numbers where those are free, and the rest get new ones. The list says which.
+  Set the players' starts, waypoints 0, 1 and so on, yourself.
+- One house rebuilds its base in a map. An added base joins the open map's rebuild list when it belongs
+  to the same house.
+- Triggers and teams don't come in, and the open map keeps its name, briefing and other settings.
+- The edges aren't blended. Rivers, roads and cliffs stop where the maps meet, so join or hide them by hand.
+- Undo takes an added map out again in one step.
 
 ## Make it co-op
 

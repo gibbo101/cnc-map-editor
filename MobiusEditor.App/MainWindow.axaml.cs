@@ -51,6 +51,7 @@ namespace MobiusEditor.App
             NewButton.Click += async (s, e) => { if (await MayDiscardAsync()) OpenNewMapDialog(); };
             OpenButton.Click += async (s, e) => await OpenAsync();
             SaveAsButton.Click += async (s, e) => await SaveAsAsync();
+            AddMapButton.Click += async (s, e) => await AddMapAsync();
             ZoomInButton.Click += (s, e) => Zoom(2.0);
             ZoomOutButton.Click += (s, e) => Zoom(0.5);
             UndoButton.Click += (s, e) => document?.Undo();
@@ -158,7 +159,7 @@ namespace MobiusEditor.App
             document = null;
             paletteForPlugin = fittedForPlugin = null;
             SaveButton.IsEnabled = SaveAsButton.IsEnabled = ZoomInButton.IsEnabled = ZoomOutButton.IsEnabled = false;
-            TriggersButton.IsEnabled = TeamsButton.IsEnabled = SettingsButton.IsEnabled = EraserButton.IsEnabled = false;
+            TriggersButton.IsEnabled = TeamsButton.IsEnabled = SettingsButton.IsEnabled = EraserButton.IsEnabled = AddMapButton.IsEnabled = false;
             UndoButton.IsEnabled = RedoButton.IsEnabled = HouseCombo.IsEnabled = false;
             TitleLabel.Text = "No map";
             Title = AppName;
@@ -233,16 +234,37 @@ namespace MobiusEditor.App
         private async System.Threading.Tasks.Task OpenAsync()
         {
             if (document == null || !await MayDiscardAsync()) return;
+            if (await PickMapAsync("Open map") is string path) await OpenInBackground(path);
+        }
+
+        private async System.Threading.Tasks.Task AddMapAsync()
+        {
+            if (document?.IsOpen == true && await PickMapAsync("Add a map to the open one") is string path) OpenAddMapDialog(path);
+        }
+
+        /// <summary>Asks where another map goes in the open one; returned for the headless tests.</summary>
+        public AddMapWindow OpenAddMapDialog(string path)
+        {
+            AddMapWindow dialog = new AddMapWindow(document, path);
+            dialog.Closed += (s, e) =>
+            {
+                fittedForPlugin = null;
+                Refresh();
+            };
+            dialog.ShowDialog(this);
+            return dialog;
+        }
+
+        private async System.Threading.Tasks.Task<string> PickMapAsync(string title)
+        {
             IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Open map",
+                Title = title,
                 AllowMultiple = false,
                 SuggestedStartLocation = await MapsFolderAsync(),
                 FileTypeFilter = new[] { new FilePickerFileType("Maps") { Patterns = new[] { "*.mpr", "*.ini", "*.MPR", "*.INI" } } },
             });
-            string path = files.FirstOrDefault()?.TryGetLocalPath();
-            if (path == null) return;
-            await OpenInBackground(path);
+            return files.FirstOrDefault()?.TryGetLocalPath();
         }
 
         /// <summary>The open map's folder, else the one the lobby lists a player's own maps from.</summary>
@@ -899,6 +921,7 @@ namespace MobiusEditor.App
             ZoomLabel.Text = (document.Scale * 100).ToString("0.#") + "%";
             SaveButton.IsEnabled = SaveAsButton.IsEnabled = ZoomInButton.IsEnabled = ZoomOutButton.IsEnabled = true;
             TriggersButton.IsEnabled = TeamsButton.IsEnabled = SettingsButton.IsEnabled = EraserButton.IsEnabled = true;
+            AddMapButton.IsEnabled = session.GameType == MobiusEditor.Model.GameType.RedAlert;
             UndoButton.IsEnabled = document.CanUndo;
             RedoButton.IsEnabled = document.CanRedo;
             // Rebuild the palettes only when a different map is open, or per-op refreshes would drop the selection.

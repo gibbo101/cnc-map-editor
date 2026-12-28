@@ -12,7 +12,7 @@ namespace MobiusCore.Tests
     public class TiberianDawnImportTests
     {
         /// <summary>A community map, made temperate, with the given lines in place of the sections they name.</summary>
-        private static string Fixture(string name, params string[] replacement)
+        internal static string Fixture(string name, params string[] replacement)
         {
             string source = TiberianDawnSessionTests.CommunityMap;
             string dir = TestPaths.Output("td-import-" + name);
@@ -80,6 +80,20 @@ namespace MobiusCore.Tests
             IGamePlugin plugin = TiberianDawnImport.Convert(EditorHost.Shared, Fixture("base", Objects), false, out string[] notes);
             Building planned = plugin.Map.Buildings.OfType<Building>().Select(b => b.Occupier).Single(b => !b.IsPrebuilt);
             Assert.Equal(("tdnuke", "BadGuy", 0), (planned.Type.Name, planned.House.Name, planned.BasePriority));
+        }
+
+        [Fact]
+        public void ABuildingPackedTooTightForTheModsCellsMovesToFreeGroundBesideIt()
+        {
+            // The yard's apron runs under the plant's top right corner, which only Tiberian Dawn leaves free; a tree stands above the yard.
+            string map = Fixture("packed", "[OVERLAY]", "[SMUDGE]", "[Base]", "[UNITS]", "[INFANTRY]", "[TERRAIN]", "2638=T01,None",
+                "[STRUCTURES]", "000=BadGuy,NUK2,256,2893,0,None", "001=BadGuy,FACT,256,2766,0,None");
+            IGamePlugin plugin = TiberianDawnImport.Convert(EditorHost.Shared, map, false, out string[] notes);
+            Assert.Equal("tdnuk2", At(plugin, 2893).Type.Name);
+            (System.Drawing.Point at, Building yard) = plugin.Map.Buildings.OfType<Building>().Single(b => b.Occupier.Type.Name == "tdnfact");
+            Assert.Equal(new System.Drawing.Point(15 + 32, 43 + 32), at);
+            Assert.Contains(notes, n => n.Contains("fact from 46,75 to 47,75"));
+            Assert.DoesNotContain(notes, n => n.StartsWith("Left out"));
         }
 
         [Fact]

@@ -23,7 +23,8 @@ dotnet run --project MobiusCli -- render <map> out.png --scale 0.25 --bounds-onl
 dotnet run --project MobiusCli -- save <map> <out>                    # never overwrites the input
 dotnet run --project MobiusCli -- edit <map> --out <path> <operation>...  # place and remove tiles, overlays, objects and waypoints; see below
 dotnet run --project MobiusCli -- expand-mission <map> <spec.json> --out <path>   # scaffold triggers/teamtypes from a pattern spec
-dotnet run --project MobiusCli -- convert-td <map> --out <path> [--side GDI|Nod] --mod <dir>   # a Tiberian Dawn map as a Red Alert one, in a mod's TD theatres and types
+dotnet run --project MobiusCli -- convert-td <map> --out <path> [--side GDI|Nod] [--at <x>,<y>] --mod <dir>   # a Tiberian Dawn map as a Red Alert one, in a mod's TD theatres and types
+dotnet run --project MobiusCli -- stitch <map> <map to add> --out <path> [--at <x>,<y>] --mod <dir>   # experimental: another map of the same theatre put into a map
 dotnet run --project MobiusCli -- mods                                # installed mods (Mods root + Workshop cache)
 ```
 
@@ -105,6 +106,7 @@ mods…" changes it. Options are used as given and not kept.
 
 Opening a Tiberian Dawn map while editing Red Alert offers to convert it. Settings… has a tab for
 co-op missions and one for rules only the map uses: see [Making a co-op mission](docs/co-op-missions.md).
+"Add map…" (experimental) puts another map of the same theatre, Red Alert's or Tiberian Dawn's, into the open one.
 Save (Ctrl+S) writes over the open map; the first save of a session keeps the old file as `.bak`.
 
 Tool tabs (Tiles / Terrain / Overlay / Buildings / Units / Infantry / Smudge / Cell trig. /

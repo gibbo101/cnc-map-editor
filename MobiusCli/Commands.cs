@@ -142,13 +142,44 @@ namespace MobiusCli
             string mapPath = MapArg(inv);
             string outPath = inv.Option("out") ?? throw new ArgumentException("convert-td needs --out <path>");
             if (File.Exists(outPath)) throw new ArgumentException("refusing to overwrite existing file " + outPath);
-            string side = inv.Option("side", "GDI").ToUpperInvariant();
-            if (side != "GDI" && side != "NOD") throw new ArgumentException("--side is GDI or Nod");
+            bool nod = PlayersAreNod(inv);
+            Point? at = At(inv);
             if (session.GameType != GameType.RedAlert) throw new ArgumentException("convert-td makes a Red Alert map; leave out --game-type TD");
-            IGamePlugin plugin = TiberianDawnImport.Convert(session, mapPath, side == "NOD", out string[] notes);
+            IGamePlugin plugin = TiberianDawnImport.Convert(session, mapPath, nod, out string[] notes, at);
             foreach (string n in notes) o.WriteLine("note: " + n);
             WriteMap(plugin, outPath);
             o.WriteLine($"converted {mapPath} to theater {plugin.Map.Theater.Name}; wrote {outPath}");
+            return 0;
+        }
+
+        private static bool PlayersAreNod(Invocation inv)
+        {
+            string side = inv.Option("side", "GDI").ToUpperInvariant();
+            return side == "GDI" || side == "NOD" ? side == "NOD" : throw new ArgumentException("--side is GDI or Nod");
+        }
+
+        private static Point? At(Invocation inv) => inv.Option("at") is string at ? ObjectSpec.ParsePoint(at) : (Point?)null;
+
+        /// <summary>Adds another map of the same theatre to a Red Alert map, at the given cell or in the first empty place.</summary>
+        public static int Stitch(Invocation inv, EditorSession session, TextWriter o)
+        {
+            string mapPath = MapArg(inv);
+            if (inv.Positional.Count < 2) throw new ArgumentException("stitch needs two maps: cncmap stitch <map> <map to add> --out <path>");
+            string addPath = inv.Positional[1];
+            if (!File.Exists(addPath)) throw new FileNotFoundException("Map not found: " + addPath, addPath);
+            string outPath = inv.Option("out") ?? throw new ArgumentException("stitch needs --out <path>");
+            if (File.Exists(outPath)) throw new ArgumentException("refusing to overwrite existing file " + outPath);
+            bool nod = PlayersAreNod(inv);
+            Point? at = At(inv);
+            IGamePlugin plugin = session.Load(mapPath, out _);
+            Size size = MapStitch.PlayableSize(addPath);
+            Point corner = at ?? MapStitch.FindRoom(plugin.Map, size)
+                ?? throw new ArgumentException($"no empty place for {size.Width} by {size.Height} cells; choose one with --at <x>,<y>");
+            MapStitch.Add(session, plugin, addPath, nod, corner, out string[] notes);
+            foreach (string n in notes) o.WriteLine("note: " + n);
+            WriteMap(plugin, outPath);
+            Rectangle bounds = plugin.Map.Bounds;
+            o.WriteLine($"added {addPath} at {corner.X},{corner.Y}; the playable area is now {bounds.Width}x{bounds.Height} (experimental: check the edges); wrote {outPath}");
             return 0;
         }
 

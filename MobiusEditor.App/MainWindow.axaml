@@ -24,6 +24,7 @@
       <Button Name="OpenButton" Content="Open…" IsEnabled="False" />
       <Button Name="SaveButton" Content="Save" IsEnabled="False" />
       <Button Name="SaveAsButton" Content="Save as…" IsEnabled="False" />
+      <Button Name="AddMapButton" Content="Add map…" IsEnabled="False" ToolTip.Tip="Experimental: put another map of the same theatre into this one" />
       <Separator Width="12" />
       <Button Name="ZoomOutButton" Content="−" IsEnabled="False" />
       <TextBlock Name="ZoomLabel" VerticalAlignment="Center" Text="25%" />

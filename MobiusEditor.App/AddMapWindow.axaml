@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MobiusEditor.App.AddMapWindow"
+        WindowStartupLocation="CenterOwner"
+        Title="Add a map (experimental)" Width="500" SizeToContent="Height">
+  <DockPanel Margin="10">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,10,0,0">
+      <Button Name="OkButton" Content="Add" MinWidth="80" />
+      <Button Name="CancelButton" Content="Cancel" MinWidth="80" />
+    </StackPanel>
+    <StackPanel Spacing="8">
+      <TextBlock Name="MessageLabel" TextWrapping="Wrap" />
+      <StackPanel Name="ChoicePanel" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock Text="Its top left cell goes to X" VerticalAlignment="Center" />
+          <NumericUpDown Name="XNud" FormatString="0" Width="110" />
+          <TextBlock Text="Y" VerticalAlignment="Center" />
+          <NumericUpDown Name="YNud" FormatString="0" Width="110" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Name="TopLeftButton" Content="Top left" />
+          <Button Name="TopRightButton" Content="Top right" />
+          <Button Name="BottomLeftButton" Content="Bottom left" />
+          <Button Name="BottomRightButton" Content="Bottom right" />
+        </StackPanel>
+        <TextBlock Name="PlaceLabel" TextWrapping="Wrap" Opacity="0.8" />
+        <StackPanel Name="SidePanel" Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="The players are" VerticalAlignment="Center" />
+          <RadioButton Name="GdiRadio" Content="GDI" IsChecked="True" />
+          <RadioButton Name="NodRadio" Content="Nod" />
+        </StackPanel>
+      </StackPanel>
+      <ProgressBar Name="Progress" IsIndeterminate="True" IsVisible="False" />
+      <ScrollViewer MaxHeight="260">
+        <SelectableTextBlock Name="NotesLabel" TextWrapping="Wrap" IsVisible="False" />
+      </ScrollViewer>
+    </StackPanel>
+  </DockPanel>
+</Window>

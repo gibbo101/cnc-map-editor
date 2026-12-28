@@ -261,6 +261,10 @@ would only tempt the native editor to slip. Not part of the plan.
   EA's maps convert, and the ground matches TF's own converter but for 28 cells.
 - Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
   start, win or lose, and its `.json` lists one start per player, as the lobby counts them.
+- Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open
+  RA map of the same theatre, `cncmap stitch` and "Add map…" use it, and undo is one step. `MapCopy`
+  does the copying for this and for the conversion. The three GDI finales fit one map, and so do Nod's.
+  A building the mod's bigger cells leave no room for moves one cell, or is named in the notes.
 - Save, Ctrl+S, a `.bak` of the file's previous content, and a question before unsaved work is lost.
 - `package-release.sh` builds both downloads from the version in `Directory.Build.props`.
   `docs/co-op-missions.md` is the author's guide and ships in both.
@@ -273,7 +277,11 @@ would only tempt the native editor to slip. Not part of the plan.
 played in the game.
 
 **Next:** Luke tries the Windows zip, then the GitHub release and the README's download links, which
-wait for his yes. Putting several TD maps into one map has no tool yet.
+wait for his yes.
+
+**Idea for OCC (Luke, 2026-12-28), not looked into:** more than one theatre in a map. A map names one
+theatre and the launcher draws its ground from that theatre's tileset, so it needs work in the game,
+perhaps a tileset holding several theatres' tiles under names of their own.
 
 ---
 
