@@ -82,17 +82,32 @@ namespace MobiusCore.Tests
             Assert.Equal(("tdnuke", "BadGuy", 0), (planned.Type.Name, planned.House.Name, planned.BasePriority));
         }
 
+        [Theory]
+        [InlineData("FACT", "tdnfact", 2)]
+        [InlineData("EYE", "tdeye", 2)]
+        [InlineData("TMPL", "tdtmpl", 3)]
+        public void WhereABaseIsTooTightTheBuildingsAMissionTurnsOnKeepTheirPlace(string type, string converted, int height)
+        {
+            // The plant's free corner holds the other building's apron, and here the plant fills it.
+            System.Drawing.Point plant = new System.Drawing.Point(30, 20), other = new System.Drawing.Point(31, 20 - height);
+            string source = Fixture("first-" + type, "[TERRAIN]", "[OVERLAY]", "[SMUDGE]", "[UNITS]", "[INFANTRY]", "[Base]", "Count=0",
+                "[STRUCTURES]", $"000=BadGuy,NUKE,256,{plant.Y * 64 + plant.X},0,None", $"001=BadGuy,{type},256,{other.Y * 64 + other.X},0,None");
+            System.Drawing.Rectangle area = EditorHost.SharedFor(GameType.TiberianDawn).Load(source, out _).Map.Bounds;
+            Map map = TiberianDawnImport.Convert(EditorHost.Shared, source, false, out _, area.Location).Map;
+            Assert.Equal(other, map.Buildings.OfType<Building>().Single(b => b.Occupier.Type.Name == converted).Location);
+        }
+
         [Fact]
         public void ABuildingPackedTooTightForTheModsCellsMovesToFreeGroundBesideIt()
         {
-            // The yard's apron runs under the plant's top right corner, which only Tiberian Dawn leaves free; a tree stands above the yard.
-            string map = Fixture("packed", "[OVERLAY]", "[SMUDGE]", "[Base]", "[UNITS]", "[INFANTRY]", "[TERRAIN]", "2638=T01,None",
+            // The yard's apron runs under the plant's top right corner, which only Tiberian Dawn leaves free; the yard keeps its place, so the plant moves.
+            string map = Fixture("packed", "[OVERLAY]", "[SMUDGE]", "[Base]", "[UNITS]", "[INFANTRY]", "[TERRAIN]",
                 "[STRUCTURES]", "000=BadGuy,NUK2,256,2893,0,None", "001=BadGuy,FACT,256,2766,0,None");
             IGamePlugin plugin = TiberianDawnImport.Convert(EditorHost.Shared, map, false, out string[] notes);
-            Assert.Equal("tdnuk2", At(plugin, 2893).Type.Name);
-            (System.Drawing.Point at, Building yard) = plugin.Map.Buildings.OfType<Building>().Single(b => b.Occupier.Type.Name == "tdnfact");
-            Assert.Equal(new System.Drawing.Point(15 + 32, 43 + 32), at);
-            Assert.Contains(notes, n => n.Contains("fact from 46,75 to 47,75"));
+            Assert.Equal("tdnfact", At(plugin, 2766).Type.Name);
+            System.Drawing.Point plant = plugin.Map.Buildings.OfType<Building>().Single(b => b.Occupier.Type.Name == "tdnuk2").Location;
+            Assert.Equal(new System.Drawing.Point(12 + 32, 45 + 32), plant);
+            Assert.Contains(notes, n => n.Contains("nuk2 from 45,77 to 44,77"));
             Assert.DoesNotContain(notes, n => n.StartsWith("Left out"));
         }
 

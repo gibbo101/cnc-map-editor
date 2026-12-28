@@ -19,6 +19,9 @@ namespace MobiusEditor.Headless
     /// </summary>
     public static class TiberianDawnImport
     {
+        /// <summary>What a mod puts before the name of a Tiberian Dawn tile it ports.</summary>
+        internal const string TilePrefix = "td";
+
         /// <summary>The theatre a loaded mod adds for a Tiberian Dawn theatre, or null when none does.</summary>
         public static TheaterType TargetTheater(EditorSession redAlert, string tdTheater) =>
             new[] { "TD" + tdTheater, tdTheater }.Select(name => redAlert.GameInfo.AllTheaters.FirstOrDefault(t => t.IsModTheater && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))

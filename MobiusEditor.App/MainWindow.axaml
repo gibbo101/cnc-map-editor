@@ -133,7 +133,7 @@
     </ScrollViewer>
     <Panel Grid.Column="2">
       <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#202020">
-        <Panel Name="MapPanel" Background="#202020" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Panel Name="MapPanel" Focusable="True" FocusAdorner="{x:Null}" Background="#202020" HorizontalAlignment="Left" VerticalAlignment="Top">
           <Image Name="MapImage" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <Border Name="BoundsBorder" IsHitTestVisible="False" IsVisible="False"
                   BorderBrush="#B000E5FF" BorderThickness="2"

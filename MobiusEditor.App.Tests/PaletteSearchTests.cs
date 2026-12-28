@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using MobiusCore.Tests;
@@ -51,6 +52,29 @@ namespace MobiusEditor.App.Tests
             search.Text = "";
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(allUnits, units.Items.OfType<PaletteEntry>().Count());
+        }
+
+        [AvaloniaFact]
+        public void AClickOnTheMapTakesTheKeysBackFromTheSearchBox()
+        {
+            MainWindow window = Open();
+            TextBox search = window.FindControl<TextBox>("PaletteSearch");
+            search.Focus();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(search.IsKeyboardFocusWithin);
+            Avalonia.Point at = Pump.CellCenter(window, 15, 15);
+            window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(search.IsKeyboardFocusWithin);
+            // The click on the map must not leave the keys nowhere either.
+            window.Document.Scale = 0.5;
+            Dispatcher.UIThread.RunJobs();
+            ScrollViewer scroller = window.FindControl<ScrollViewer>("Scroller");
+            double before = scroller.Offset.X;
+            window.KeyPressQwerty(Avalonia.Input.PhysicalKey.D, Avalonia.Input.RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(scroller.Offset.X > before);
         }
 
         [AvaloniaFact]

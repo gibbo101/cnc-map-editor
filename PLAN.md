@@ -263,9 +263,20 @@ would only tempt the native editor to slip. Not part of the plan.
   start, win or lose, and its `.json` lists one start per player, as the lobby counts them.
 - Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open
   RA map of the same theatre, `cncmap stitch` and "Add map…" use it, and undo is one step. `MapCopy`
-  does the copying for this and for the conversion. The three GDI finales fit one map, and so do Nod's.
-  A building the mod's bigger cells leave no room for moves one cell, or is named in the notes.
+  does the copying for this and for the conversion. `FindMeeting` finds where two maps of one battlefield
+  meet, by the ground both show or a superweapon building each has one of, and the open map moves to make
+  room. Of 2,416 pairs of EA's missions, the five that share ground score 66% or more on it and the
+  rest 24% at most, so the bar is 40%. The three GDI finales make one battlefield around the Temple.
+  Nod's meet at GDI's comm centre, on ground that was redrawn, so their joins need work by hand.
+  A building the mod's bigger cells leave no room for moves one cell, or is named in the notes;
+  construction yards and superweapon buildings go in first.
+- Choosing a waypoint or a cell trigger draws the names of all of them on the map. The window had turned
+  those layers on without drawing them, and the test had checked only the layer.
+- A drawing shifted by whole pixels copies pictures exactly, as an unshifted one does. The zoomed-in view
+  is drawn that way, so names came out half a pixel off until then.
+- `DialogLayoutTests` finds labels, numbers and buttons cut off in the settings, triggers and teams dialogs.
 - Save, Ctrl+S, a `.bak` of the file's previous content, and a question before unsaved work is lost.
+- The user manual is public: repo `gibbo101/cnc-map-editor-manual`, site https://gibbo101.github.io/cnc-map-editor-manual/. A push to its `main` republishes the site. Change a page when the feature it describes changes.
 - `package-release.sh` builds both downloads from the version in `Directory.Build.props`.
   `docs/co-op-missions.md` is the author's guide and ships in both.
 

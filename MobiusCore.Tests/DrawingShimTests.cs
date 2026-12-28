@@ -38,6 +38,31 @@ namespace MobiusCore.Tests
             }
         }
 
+        [Theory]
+        [InlineData(InterpolationMode.NearestNeighbor, PixelOffsetMode.None)]
+        [InlineData(InterpolationMode.HighQualityBicubic, PixelOffsetMode.HighQuality)]
+        public void AWholePixelShiftDrawsTheSameAsDrawingThere(InterpolationMode interpolation, PixelOffsetMode offset)
+        {
+            using (Bitmap ground = Noise(48, 48, 5, false))
+            using (Bitmap src = Noise(16, 16, 6, true))
+            using (Bitmap direct = new Bitmap(48, 48, PixelFormat.Format32bppArgb))
+            using (Bitmap shifted = new Bitmap(48, 48, PixelFormat.Format32bppArgb))
+            {
+                foreach ((Bitmap target, int shift) in new[] { (direct, 0), (shifted, -32) })
+                {
+                    using (Graphics g = Graphics.FromImage(target))
+                    {
+                        g.InterpolationMode = interpolation;
+                        g.PixelOffsetMode = offset;
+                        g.DrawImage(ground, 0, 0);
+                        g.TranslateTransform(shift, shift);
+                        g.DrawImage(src, 40 - 32 - shift, 40 - 32 - shift);
+                    }
+                }
+                Assert.Equal(0, ImageCompare.Compare(direct, shifted).Differing);
+            }
+        }
+
         [Fact]
         public void OpaqueBlitWithDefaultInterpolationIsExact()
         {

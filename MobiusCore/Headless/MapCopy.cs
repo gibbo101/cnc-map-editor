@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using MobiusEditor.Interface;
 using MobiusEditor.Model;
+using MobiusEditor.Utility;
 
 namespace MobiusEditor.Headless
 {
@@ -29,16 +30,18 @@ namespace MobiusEditor.Headless
         private static readonly HashSet<string> BlossomTrees = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "split2", "split3" };
         private const string TiberiumOverlay = "tib01";
 
+        /// <summary>Buildings that missions turn on: a tight base gives up another one first.</summary>
+        private static readonly HashSet<string> PlacedFirst = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "fact", "eye", "tmpl" };
+
         private readonly IGamePlugin source;
         private readonly Map from, ra;
         private readonly bool sameGame, playersAreNod, adding;
         private readonly Rectangle area;
         private readonly Point offset;
-        private readonly HashSet<ICellOccupier> already;
         private readonly SortedDictionary<string, int> left = new SortedDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly SortedSet<string> otherOrders = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> renumbered = new List<string>(), moved = new List<string>();
-        private int outside;
+        private int outside, replaced;
 
         /// <summary>
         /// Copies into a new map, or adds to one that has content. With a corner only the playable area is copied, its first
@@ -56,7 +59,6 @@ namespace MobiusEditor.Headless
             // Clear ground repeats every four cells, which a multiple of four keeps in step.
             offset = corner is Point at ? new Point(at.X - area.X, at.Y - area.Y)
                 : new Point((ra.Metrics.Width - from.Metrics.Width) / 2 / 4 * 4, (ra.Metrics.Height - from.Metrics.Height) / 2 / 4 * 4);
-            already = new HashSet<ICellOccupier>(ra.Technos.Occupiers.Concat(ra.Buildings.Occupiers));
         }
 
         private Point To(Point p) => new Point(p.X + offset.X, p.Y + offset.Y);
@@ -73,13 +75,18 @@ namespace MobiusEditor.Headless
 
         public IEnumerable<string> Run()
         {
-            if (adding) Extend();
+            if (adding)
+            {
+                Extend();
+                ClearObjects();
+            }
             else Settings();
             Ground();
             int planned = adding ? ObjectEdit.RebuildBaseSize(ra) : 0;
             // Another house's rebuild list has no place in a map that has one house rebuilding.
             bool sameBase = !adding || RebuildingHouse(from.BasicSection.Player).Equals(ra.BasicSection.BasePlayer, StringComparison.OrdinalIgnoreCase);
-            foreach ((Point p, Building b) in from.Buildings.OfType<Building>().Where(b => Inside(b.Location))) PlaceBuilding(p, b, sameBase, planned);
+            foreach ((Point p, Building b) in from.Buildings.OfType<Building>().Where(b => Inside(b.Location))
+                .OrderByDescending(b => b.Occupier.IsPrebuilt && PlacedFirst.Contains(b.Occupier.Type.Name))) PlaceBuilding(p, b, sameBase, planned);
             foreach ((Point p, ICellOccupier o) in from.Technos.OfType<ICellOccupier>().Where(t => Inside(t.Location)))
             {
                 if (o is Terrain tree) PlaceTerrain(p, tree);
@@ -90,6 +97,7 @@ namespace MobiusEditor.Headless
             Waypoints();
             List<string> notes = new List<string>();
             if (renumbered.Count > 0) notes.Add("Waypoints that have another number here: " + string.Join(", ", renumbered) + ".");
+            if (replaced > 0) notes.Add($"{replaced} object(s) that stood where it went were taken away.");
             if (moved.Count > 0) notes.Add("Moved one cell because their place was too tight: " + string.Join(", ", moved) + ".");
             if (outside > 0) notes.Add($"{outside} object(s) and waypoint(s) outside its playable area were left out.");
             if (left.Count > 0) notes.Add("Left out: " + string.Join(", ", left.Select(l => l.Value == 1 ? l.Key : l.Key + " ×" + l.Value)) + ".");
@@ -161,7 +169,7 @@ namespace MobiusEditor.Headless
                 Template template = from.Templates[cell];
                 if (template != null && !template.Type.Flags.HasFlag(TemplateTypeFlag.Clear))
                 {
-                    if (templates.TryGetValue((sameGame ? "" : "td") + template.Type.Name, out TemplateType type)) ra.Templates[To(p)] = new Template { Type = type, Icon = template.Icon };
+                    if (templates.TryGetValue((sameGame ? "" : TiberianDawnImport.TilePrefix) + template.Type.Name, out TemplateType type)) ra.Templates[To(p)] = new Template { Type = type, Icon = template.Icon };
                     else Left("ground " + template.Type.Name);
                 }
                 Overlay overlay = from.Overlay[cell];
@@ -181,6 +189,22 @@ namespace MobiusEditor.Headless
                 }
             }
             ra.EndUpdate();
+        }
+
+        /// <summary>Takes away what the open map has where the added one goes, a building that reaches in included.</summary>
+        private void ClearObjects()
+        {
+            HashSet<Point> covered = new Rectangle(To(area.Location), area.Size).Points().ToHashSet();
+            foreach (Building building in covered.Select(p => ra.Buildings[p]).OfType<Building>().Distinct().ToList())
+            {
+                ObjectEdit.RemoveBuilding(ra, building);
+                ++replaced;
+            }
+            foreach (ICellOccupier techno in covered.Select(p => ra.Technos[p]).Where(t => t != null).Distinct().ToList())
+            {
+                ra.Technos.Remove(techno);
+                ++replaced;
+            }
         }
 
         /// <summary>Takes away the ground, overlay and smudge of a cell; a building keeps its bib.</summary>
@@ -241,11 +265,10 @@ namespace MobiusEditor.Headless
 
         /// <summary>
         /// Free ground one cell from a building's place. Some buildings fill more cells here than in Tiberian Dawn, so a
-        /// tight base may not fit as it is. Null when there is none, or when the open map's own building is in the way.
+        /// tight base may not fit as it is. Null when there is none.
         /// </summary>
         private Point? FreeBeside(Point p, Building placed, BuildingType type)
         {
-            if (OccupierSet.GetOccupyPoints(To(p), type.OccupyMask).Any(c => ra.Buildings[c] is ICellOccupier there && already.Contains(there))) return null;
             foreach (Size step in new[] { new Size(0, -1), new Size(1, 0), new Size(-1, 0), new Size(0, 1) })
             {
                 Point corner = To(p) + step;
@@ -291,7 +314,6 @@ namespace MobiusEditor.Headless
 
         private void PlaceInfantry(Point p, InfantryGroup group)
         {
-            if (ra.Technos[To(p)] is ICellOccupier there && already.Contains(there)) { NoRoom(p, "infantry"); return; }
             for (int stop = 0; stop < group.Infantry.Length; ++stop)
             {
                 Infantry placed = group.Infantry[stop];

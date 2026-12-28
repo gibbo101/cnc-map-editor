@@ -18,7 +18,7 @@ namespace MobiusEditor.Shell
         [JsonIgnore]
         public string MapPath { get; set; }
 
-        public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "cncmap-editor", "settings.json");
+        public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "cncmap-editor", "settings.json");
 
         /// <summary>The choice the command line makes; <paramref name="complete"/> is false when it names at most a map.</summary>
         public static EditorChoice FromArguments(string[] args, out bool complete)

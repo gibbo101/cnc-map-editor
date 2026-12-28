@@ -104,9 +104,15 @@ namespace MobiusEditor.App.Tests
 
             AddMapWindow add = window.OpenAddMapDialog(map);
             Assert.Contains("experimental", add.Title);
-            Assert.Equal((1 + size.Width, 1), ((int)add.FindControl<NumericUpDown>("XNud").Value, (int)add.FindControl<NumericUpDown>("YNud").Value));
-            Assert.Contains("Nothing is there yet", add.FindControl<TextBlock>("PlaceLabel").Text);
-            Click(add, "TopLeftButton");
+            (int, int) Corner() => ((int)add.FindControl<NumericUpDown>("XNud").Value, (int)add.FindControl<NumericUpDown>("YNud").Value);
+            Assert.Equal((1 + size.Width, 1), Corner());
+            Pump.Until(() => add.FindControl<Button>("OkButton").IsEnabled, "the search for shared ground did not end");
+            // It is the same map, so all of its ground is shared.
+            Assert.Equal((1, 1), Corner());
+            Assert.Contains("same ground", add.FindControl<TextBlock>("PlaceLabel").Text);
+            Click(add, "BottomRightButton");
+            Click(add, "MeetingButton");
+            Assert.Equal((1, 1), Corner());
             Assert.Contains("Something is there already", add.FindControl<TextBlock>("PlaceLabel").Text);
             Click(add, "BottomRightButton");
             Click(add, "OkButton");
@@ -120,7 +126,6 @@ namespace MobiusEditor.App.Tests
             Assert.Equal(size, window.Document.Map.Size);
 
             AddMapWindow refused = window.OpenAddMapDialog(Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini"));
-            if (refused.FindControl<Button>("OkButton").IsVisible) Click(refused, "OkButton");
             Pump.Until(() => (string)refused.FindControl<Button>("CancelButton").Content == "Close", "the refusal did not come");
             Assert.StartsWith("This map can't be added", refused.FindControl<TextBlock>("MessageLabel").Text);
         }

@@ -726,6 +726,8 @@ namespace MobiusEditor.App
         private void OnPointerPressed(object sender, PointerPressedEventArgs e)
         {
             if (document == null || !document.IsOpen) return;
+            // The keys pan the map again after typing in the search box or picking from a list.
+            MapPanel.Focus();
             PointerPointProperties props = e.GetCurrentPoint(MapImage).Properties;
             if (props.IsRightButtonPressed)
             {

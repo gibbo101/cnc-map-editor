@@ -54,7 +54,7 @@ namespace MobiusEditor.Model
 
         public override bool Equals(object obj)
         {
-            return Value.Equals(obj);
+            return obj is AlliesMask other && Value == other.Value;
         }
 
         public override int GetHashCode()

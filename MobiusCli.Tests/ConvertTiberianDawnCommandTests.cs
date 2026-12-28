@@ -32,7 +32,7 @@ namespace MobiusCli.Tests
         }
 
         [Fact]
-        public void StitchPutsASecondMapBesideTheFirst()
+        public void StitchLaysAMapOverTheGroundItSharesOrPutsItWhereTold()
         {
             string first = TestPaths.Output("cli-stitch-first.mpr"), both = TestPaths.Output("cli-stitch-both.mpr");
             File.Delete(first);
@@ -42,6 +42,11 @@ namespace MobiusCli.Tests
             Assert.True(code == 0, stderr);
             string stdout;
             (code, stdout, stderr) = Run(with.Prepend(both).Prepend("--out").Prepend(TiberianDawnSessionTests.CommunityMap).Prepend(first).Prepend("stitch").ToArray());
+            Assert.True(code == 0, stderr);
+            Assert.Contains("same ground", stdout);
+            Assert.Contains("at 1,1", stdout);
+            File.Delete(both);
+            (code, stdout, stderr) = Run(with.Prepend("53,1").Prepend("--at").Prepend(both).Prepend("--out").Prepend(TiberianDawnSessionTests.CommunityMap).Prepend(first).Prepend("stitch").ToArray());
             Assert.True(code == 0, stderr);
             System.Drawing.Size size = MobiusEditor.Headless.MapStitch.PlayableSize(TiberianDawnSessionTests.CommunityMap);
             Assert.Contains($"at {1 + size.Width},1", stdout);

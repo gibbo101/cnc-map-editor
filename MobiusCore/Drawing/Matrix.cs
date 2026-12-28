@@ -11,6 +11,9 @@ namespace System.Drawing.Drawing2D
         public void Rotate(float degrees) => Skia = Skia.PreConcat(SKMatrix.CreateRotationDegrees(degrees));
         public void Reset() => Skia = SKMatrix.CreateIdentity();
         public bool IsIdentity => Skia.IsIdentity;
+        /// <summary>True when all this does is shift by whole pixels, or nothing at all.</summary>
+        internal bool IsWholePixelShift => Skia.ScaleX == 1 && Skia.ScaleY == 1 && Skia.SkewX == 0 && Skia.SkewY == 0 && Skia.Persp0 == 0 && Skia.Persp1 == 0 && Skia.Persp2 == 1
+            && Skia.TransX == (int)Skia.TransX && Skia.TransY == (int)Skia.TransY;
         public void Dispose() { }
     }
 }

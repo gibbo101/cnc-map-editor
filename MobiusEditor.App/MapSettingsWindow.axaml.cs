@@ -16,7 +16,7 @@ namespace MobiusEditor.App
     public partial class MapSettingsWindow : Window
     {
         /// <summary>One house's working values while the dialog is open.</summary>
-        private sealed class HouseValues
+        private sealed record HouseValues
         {
             public int Credits, TechLevel, IQ, MaxBuilding, MaxUnit, MaxInfantry, MaxVessel;
             public string Edge;
@@ -26,6 +26,7 @@ namespace MobiusEditor.App
 
         private readonly MapDocument document;
         private readonly Dictionary<string, HouseValues> houseValues = new Dictionary<string, HouseValues>();
+        private readonly Dictionary<string, HouseValues> houseValuesAsShown = new Dictionary<string, HouseValues>();
         private string shownHouse;
 
         public MapSettingsWindow()
@@ -156,6 +157,9 @@ namespace MobiusEditor.App
                     foreach (House house in map.Houses)
                     {
                         HouseValues v = houseValues[house.Type.Name];
+                        bool changed = houseValuesAsShown.TryGetValue(house.Type.Name, out HouseValues shown) && v != shown;
+                        // Only a house with a section of its own is saved. In a co-op mission a player's section is a seat.
+                        if (changed && !(CoopCheck.IsChecked == true && house.Type.Name.StartsWith("Multi", StringComparison.OrdinalIgnoreCase))) house.Enabled = true;
                         house.Credits = v.Credits;
                         house.MaxBuilding = v.MaxBuilding;
                         house.MaxUnit = v.MaxUnit;
@@ -260,6 +264,8 @@ namespace MobiusEditor.App
             EdgeCombo.SelectedItem = Globals.MapEdges.FirstOrDefault(e => e.Equals(v.Edge, StringComparison.OrdinalIgnoreCase));
             PlayerControlCheck.IsChecked = v.PlayerControl;
             foreach (CheckBox ally in AlliesPanel.Children.OfType<CheckBox>()) ally.IsChecked = v.Allies.Contains((int)ally.Tag);
+            StoreShownHouse();
+            houseValuesAsShown.TryAdd(name, v with { });
         }
 
         private void StoreShownHouse()

@@ -60,5 +60,20 @@ namespace MobiusEditor.Shell.Tests
             Assert.Equal(("Factions", "Factions BETA"), EditorChoice.Clash(mods));
             Assert.Null(EditorChoice.Clash(mods.Where(m => m.Name != "Factions")));
         }
+
+        [Fact]
+        public void TheSettingsHaveAPlaceBeforeAnyProgramMadeTheSettingsFolder()
+        {
+            if (OperatingSystem.IsWindows()) return;
+            string before = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            string folder = Path.Combine(Path.GetTempPath(), "cncmap-" + Guid.NewGuid());
+            try
+            {
+                Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", folder);
+                Assert.Equal(Path.Combine(folder, "cncmap-editor", "settings.json"), EditorChoice.DefaultFile);
+                Assert.False(Directory.Exists(folder));
+            }
+            finally { Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", before); }
+        }
     }
 }

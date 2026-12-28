@@ -27,25 +27,31 @@ namespace MobiusEditor.Shell.Tests
             return doc;
         }
 
-        [Fact]
-        public void UndoTakesTheWholeMapOutAndRedoPutsItBack()
+        [Theory]
+        [InlineData(0, 0)]
+        [InlineData(3, 2)]
+        public void UndoTakesTheWholeMapOutAndRedoPutsItBack(int right, int down)
         {
             using (MapDocument doc = Converted())
             {
                 Rectangle bounds = doc.Map.Bounds;
                 Size size = MapStitch.PlayableSize(TiberianDawnSessionTests.CommunityMap);
                 // Two cells of overlap make the added ground replace some that was there.
-                Point at = new Point(bounds.Right - 2, bounds.Top);
+                Size move = new Size(right, down);
+                Point at = new Point(bounds.Right - 2, bounds.Top) + move, trigger = new Point(5, 6);
+                doc.Map.CellTriggers[trigger] = new CellTrigger("abcd");
                 string before = Saved(doc);
-                doc.AddMap(TiberianDawnSessionTests.CommunityMap, false, at);
+                doc.AddMap(TiberianDawnSessionTests.CommunityMap, false, at, move);
                 string after = Saved(doc);
                 Assert.NotEqual(before, after);
-                Assert.Equal(Rectangle.Union(bounds, new Rectangle(at, size)), doc.Map.Bounds);
+                Assert.Equal(Rectangle.Union(new Rectangle(bounds.Location + move, bounds.Size), new Rectangle(at, size)), doc.Map.Bounds);
+                Assert.NotNull(doc.Map.CellTriggers[trigger + move]);
                 Assert.NotEmpty(doc.LoadNotes);
                 Assert.True(doc.CanUndo);
                 doc.Undo();
                 Assert.False(doc.CanUndo);
                 Assert.Equal(before, Saved(doc));
+                Assert.NotNull(doc.Map.CellTriggers[trigger]);
                 doc.Redo();
                 Assert.Equal(after, Saved(doc));
                 doc.Undo();

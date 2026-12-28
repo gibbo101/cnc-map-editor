@@ -21,8 +21,8 @@ then has a Co-op tab.
   come across, in Tiberian Factions' own types for GDI and Nod. Triggers and team types don't,
   because Red Alert's work differently. The editor lists what it left out, and your file stays as it
   is. Maps of 128 × 128 cells work too. Some of Tiberian Factions' buildings fill a cell more than
-  Tiberian Dawn's, so in a tight base one may be moved a cell or left out; the list names it and
-  where it stood, and you can place it by hand.
+  Tiberian Dawn's, so in a tight base one may be moved a cell or left out. Construction yards and
+  superweapon buildings go in first. The list names what was left out and where it stood.
 - **Several maps in one (experimental):** see below.
 
 On the theatres Tiberian Factions adds (TDTemperate, Desert and Winter), the ground is Tiberian Dawn's:
@@ -34,21 +34,31 @@ This is new and has been tried on few maps, so save often and look the result ov
 
 1. Open the first map. For a Tiberian Dawn one, tick "Put it in the top left corner" when converting,
    or it sits in the middle and leaves no room.
-2. "Add map…" and choose the next one, from Tiberian Dawn or Red Alert. The editor suggests the first
-   empty place beside what is there; change X and Y or use the corner buttons to put it elsewhere.
-3. Repeat. A map holds 126 × 126 cells, which is room for four missions of 62 × 62.
+2. "Add map…" and choose the next one, from Tiberian Dawn or Red Alert. The editor looks for the place
+   where the two meet and suggests laying one over the other there: ground that both show, or a Temple of
+   Nod or another superweapon building that each has one of. It moves the open map if that needs room.
+   When it finds neither, it suggests the first empty place. Change X and Y, or use the buttons, to put
+   the map elsewhere.
+3. Repeat. A map holds 126 × 126 cells.
+
+Tiberian Dawn's three GDI finales, `SCG15EA`, `SCG15EB` and `SCG15EC`, are one battlefield seen from three
+sides, with the Temple in the middle. Added in that order they make a map of 105 × 110 cells.
 
 What to know:
 
 - All the maps need the same theatre.
 - Only the added map's playable area comes in, and the open map's playable area grows to hold it.
-- Where the two overlap, the added ground replaces what was there, and what already stood there stays.
+- Where the two overlap, the added map takes the place of what was there: ground, buildings, units and
+  trees. Add the map whose version you want to keep last.
+- If the editor suggests a place beside the open map for two you know belong together, start from the
+  other one. The first may have lost the building they meet at.
 - Waypoints keep their numbers where those are free, and the rest get new ones. The list says which.
   Set the players' starts, waypoints 0, 1 and so on, yourself.
 - One house rebuilds its base in a map. An added base joins the open map's rebuild list when it belongs
   to the same house.
 - Triggers and teams don't come in, and the open map keeps its name, briefing and other settings.
-- The edges aren't blended. Rivers, roads and cliffs stop where the maps meet, so join or hide them by hand.
+- The edges aren't blended. Unless the maps share their ground, rivers, roads and cliffs stop where they
+  meet, so join or hide them by hand.
 - Undo takes an added map out again in one step.
 
 ## Make it co-op
@@ -73,6 +83,7 @@ one plays. The players are the houses Multi1, Multi2 and so on.
 - **Money and technology:** under Houses, set Credits and Tech level for each player. A tech level
   the map sets wins over the lobby's. Credits are in hundreds, so 50 is 5000.
 - **Enemy houses:** give each its own Credits too, and leave the players out of its allies.
+  Its factories stand idle until a trigger gives it "Production begins...", unless its IQ is 5 or more.
 - **Removing single items:** on the Rules tab, `[TDOBLI]` with `TechLevel=-1` under it stops the Obelisk
   being built. Any rule from `rules.ini` can be changed this way for this one map.
 - **Winning and losing:** the mission ends only by its triggers. It needs one with the action

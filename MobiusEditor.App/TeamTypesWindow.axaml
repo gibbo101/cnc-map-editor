@@ -25,7 +25,7 @@
       </DockPanel>
       <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
         <StackPanel Name="DetailPanel" Spacing="6" IsEnabled="False">
-          <Grid ColumnDefinitions="110,*,110,*" RowDefinitions="Auto,Auto,Auto,Auto">
+          <Grid ColumnDefinitions="130,*,90,*" RowDefinitions="Auto,Auto,Auto,Auto">
             <TextBlock Grid.Row="0" Grid.Column="0" Text="House" VerticalAlignment="Center" />
             <ComboBox Grid.Row="0" Grid.Column="1" Name="HouseCombo" HorizontalAlignment="Stretch" Margin="0,2" />
             <TextBlock Grid.Row="0" Grid.Column="2" Text="Trigger" VerticalAlignment="Center" Margin="6,0,0,0" />
@@ -51,7 +51,7 @@
             <CheckBox Name="PrebuiltCheck" Content="Prebuilt" Margin="0,0,12,0" />
           </WrapPanel>
           <TextBlock Text="Units" FontWeight="Bold" />
-          <Grid ColumnDefinitions="*,90,Auto,Auto">
+          <Grid ColumnDefinitions="*,130,Auto,Auto">
             <ComboBox Grid.Column="0" Name="ClassTypeCombo" HorizontalAlignment="Stretch" />
             <NumericUpDown Grid.Column="1" Name="ClassCountNud" Margin="6,0,0,0" FormatString="0" Minimum="1" Maximum="255" Value="1" />
             <Button Grid.Column="2" Name="ClassAddButton" Content="Add" Margin="6,0,0,0" />

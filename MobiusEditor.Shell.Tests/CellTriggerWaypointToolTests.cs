@@ -121,7 +121,7 @@ namespace MobiusEditor.Shell.Tests
             using (MapDocument doc = Open())
             {
                 doc.Scale = 1.0 / 16;
-                doc.Layers |= MapLayerFlag.CellTriggers;
+                doc.Layers |= MapLayerFlag.CellTriggers | MapLayerFlag.WaypointsIndic;
                 AddCellTrigger(doc, "celx");
                 using (doc.Render()) { }
                 doc.PlaceCellTrigger(new Point(12, 12), "celx");
@@ -137,6 +137,64 @@ namespace MobiusEditor.Shell.Tests
                     {
                         ImageDiff diff = ImageCompare.Compare(incremental, full);
                         Assert.True(diff.Differing == 0, "incremental render differs from full render: " + diff);
+                    }
+                }
+            }
+        }
+
+        private static Bitmap Tile(MapDocument doc, Point cell) => doc.RenderBlock(new Rectangle(cell, new Size(1, 1)));
+
+        private static bool Differs(Bitmap a, Bitmap b) => ImageCompare.Compare(a, b).Differing > 0;
+
+        /// <summary>The names stand on the map in both of the ways it is drawn, and only where there is one.</summary>
+        [Theory]
+        [InlineData(MapLayerFlag.CellTriggers)]
+        [InlineData(MapLayerFlag.WaypointsIndic)]
+        public void NamesAreDrawnWhileTheirLayerIsOn(MapLayerFlag layer)
+        {
+            Point named = new Point(12, 12), empty = new Point(16, 12);
+            using (MapDocument doc = Open())
+            {
+                doc.Scale = 0.25;
+                AddCellTrigger(doc, "celx");
+                doc.PlaceCellTrigger(named, "celx");
+                doc.PlaceWaypoint(System.Array.FindIndex(doc.Map.Waypoints, w => !w.Cell.HasValue), named);
+                using (Bitmap plain = doc.Render())
+                using (Bitmap plainNamed = Tile(doc, named))
+                using (Bitmap plainEmpty = Tile(doc, empty))
+                {
+                    doc.Layers |= layer;
+                    using (Bitmap labelled = doc.Render())
+                    using (Bitmap labelledNamed = Tile(doc, named))
+                    using (Bitmap labelledEmpty = Tile(doc, empty))
+                    {
+                        Assert.True(Differs(plain, labelled));
+                        Assert.True(Differs(plainNamed, labelledNamed));
+                        Assert.False(Differs(plainEmpty, labelledEmpty));
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void NamesAreDrawnAtTheSizeOfTheZoom()
+        {
+            Point named = new Point(12, 12);
+            using (MapDocument doc = Open())
+            {
+                doc.Layers |= MapLayerFlag.CellTriggers | MapLayerFlag.WaypointsIndic;
+                AddCellTrigger(doc, "celz");
+                doc.PlaceCellTrigger(named, "celz");
+                doc.Scale = 0.5;
+                using (Bitmap first = Tile(doc, named))
+                {
+                    MobiusEditor.Globals.TheShapeCacheManager.Reset();
+                    doc.Scale = 1.0 / 16;
+                    using (Tile(doc, named)) { }
+                    doc.Scale = 0.5;
+                    using (Bitmap again = Tile(doc, named))
+                    {
+                        Assert.False(Differs(first, again));
                     }
                 }
             }

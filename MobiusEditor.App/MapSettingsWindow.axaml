@@ -11,7 +11,7 @@
     <TabControl Name="Tabs">
       <TabItem Header="Scenario">
         <StackPanel Spacing="6" Margin="0,6">
-          <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
             <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" />
             <TextBox Grid.Row="0" Grid.Column="1" Name="NameBox" Margin="0,2" />
             <TextBlock Grid.Row="1" Grid.Column="0" Text="Author" VerticalAlignment="Center" />
@@ -32,7 +32,7 @@
         </StackPanel>
       </TabItem>
       <TabItem Header="Music and movies">
-        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,6">
+        <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,6">
           <TextBlock Grid.Row="0" Grid.Column="0" Text="Theme" VerticalAlignment="Center" />
           <ComboBox Grid.Row="0" Grid.Column="1" Name="ThemeCombo" HorizontalAlignment="Stretch" Margin="0,2" />
           <TextBlock Grid.Row="1" Grid.Column="0" Text="Intro" VerticalAlignment="Center" />
@@ -73,7 +73,7 @@
           <ComboBox DockPanel.Dock="Top" Name="HouseCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
           <ScrollViewer>
             <StackPanel Spacing="2">
-              <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+              <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Credits" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Row="0" Grid.Column="1" Name="CreditsNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Tech level" VerticalAlignment="Center" />
@@ -103,7 +103,7 @@
           <CheckBox Name="CoopCheck" Content="Co-op mission" />
           <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="The players win and lose together against the map's own houses. The map needs a mod that plays co-op missions, such as Tiberian Factions, and starts from the LAN lobby." />
           <StackPanel Name="CoopPanel" Spacing="6">
-            <Grid ColumnDefinitions="130,*">
+            <Grid ColumnDefinitions="150,*">
               <TextBlock Text="Players" VerticalAlignment="Center" />
               <NumericUpDown Grid.Column="1" Name="SeatsNud" FormatString="0" Minimum="2" Maximum="8" />
             </Grid>

@@ -11,7 +11,7 @@
       </StackPanel>
       <TextBlock Name="ErrorLabel" VerticalAlignment="Center" Foreground="OrangeRed" />
     </DockPanel>
-    <Grid ColumnDefinitions="240,12,*">
+    <Grid ColumnDefinitions="270,12,*">
       <DockPanel Grid.Column="0">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
           <Button Name="AddButton" Content="Add" />

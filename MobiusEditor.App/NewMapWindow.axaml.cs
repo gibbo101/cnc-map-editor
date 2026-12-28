@@ -36,7 +36,8 @@ namespace MobiusEditor.App
                 ("Medium (64 × 64)", 64),
                 ("Small (48 × 48)", 48),
             };
-            SizePreset.ItemsSource = presets.Where(p => p.Size <= maxPlayable).Select(p => p.Label).ToList();
+            presets = presets.Where(p => p.Size <= maxPlayable).ToArray();
+            SizePreset.ItemsSource = presets.Select(p => p.Label).ToList();
             SizePreset.SelectedIndex = 0;
             SizePreset.SelectionChanged += (s, e) =>
             {

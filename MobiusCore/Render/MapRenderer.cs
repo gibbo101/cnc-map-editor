@@ -2727,7 +2727,7 @@ namespace MobiusEditor.Render
                     }
                     else
                     {
-                        string wpId = "waypoint_" + wpText + "_" + classicFont + "_" + ((uint)textColor.ToArgb()).ToString("X8");
+                        string wpId = "waypoint_" + wpText + "_" + tileSize.Width + "x" + tileSize.Height + "_" + classicFont + "_" + ((uint)textColor.ToArgb()).ToString("X8");
                         Bitmap wpBm = Globals.TheShapeCacheManager.GetImage(wpId);
                         if (wpBm == null)
                         {
@@ -3201,8 +3201,8 @@ namespace MobiusEditor.Render
                     Color textCol = isPreview ? previewTextColor : textColor;
                     Color fillCol = isPreview ? previewFillColor : fillColor;
                     Rectangle textBounds = new Rectangle(Point.Empty, tileBounds.Size);
-                    string trId = "trigger_" + trigger + "_" + ((uint)textCol.ToArgb()).ToString("X4");
-                    string bgId = "trig_bg_" + trigger + "_" + ((uint)fillCol.ToArgb()).ToString("X4");
+                    string trId = "trigger_" + trigger + "_" + sizeW + "x" + sizeH + "_" + ((uint)textCol.ToArgb()).ToString("X4");
+                    string bgId = "trig_bg_" + trigger + "_" + sizeW + "x" + sizeH + "_" + ((uint)fillCol.ToArgb()).ToString("X4");
 
                     Bitmap trigbm = Globals.TheShapeCacheManager.GetImage(trId);
                     if (trigbm == null)

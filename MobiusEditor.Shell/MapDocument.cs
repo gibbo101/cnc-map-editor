@@ -106,7 +106,7 @@ namespace MobiusEditor.Shell
         }
 
         /// <summary>Adds another map of the same theatre with its first playable cell at <paramref name="at"/>, as one undo step.</summary>
-        public void AddMap(string path, bool playersAreNod, Point at)
+        public void AddMap(string path, bool playersAreNod, Point at, Size move = default)
         {
             RequireOpen();
             Map map = Map;
@@ -114,7 +114,7 @@ namespace MobiusEditor.Shell
             Dictionary<string, object> settingsBefore = SnapshotSettings();
             MapContents before = new MapContents(map);
             Action prioritiesBefore = BasePriorities();
-            MapStitch.Add(Session, plugin, path, playersAreNod, at, out string[] notes);
+            MapStitch.Add(Session, plugin, path, playersAreNod, at, out string[] notes, move);
             LoadNotes = notes;
             Dictionary<string, object> settingsAfter = SnapshotSettings();
             MapContents after = new MapContents(map);
@@ -1187,6 +1187,7 @@ namespace MobiusEditor.Shell
                 using (Graphics g = Graphics.FromImage(renderCache))
                 {
                     MapRenderer.Render(Plugin.GameInfo, Map, g, null, Layers, Scale, false, Globals.TheShapeCacheManager);
+                    DrawNames(g, Map.Metrics.Bounds);
                 }
                 renderCacheScale = Scale;
                 renderCacheLayers = Layers;
@@ -1197,15 +1198,26 @@ namespace MobiusEditor.Shell
             else if (dirtyCells.Count > 0)
             {
                 HashSet<Point> cells = ExpandedDirtyCells();
-                using (Graphics g = Graphics.FromImage(renderCache))
-                {
-                    MapRenderer.Render(Plugin.GameInfo, Map, g, cells, Layers, Scale, false, Globals.TheShapeCacheManager);
-                }
-                dirtyCells.Clear();
                 int minX = cells.Min(p => p.X), maxX = cells.Max(p => p.X);
                 int minY = cells.Min(p => p.Y), maxY = cells.Max(p => p.Y);
                 dirtyPixels = new Rectangle(minX * tile.Width, minY * tile.Height,
                     (maxX - minX + 1) * tile.Width, (maxY - minY + 1) * tile.Height);
+                if ((Layers & NameLayers) != MapLayerFlag.None)
+                {
+                    // Names are see-through, so the ground under them is replaced as a whole, never drawn over twice.
+                    using (Bitmap block = RenderBlock(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1)))
+                    {
+                        CopyPixels(block, renderCache, dirtyPixels.Location);
+                    }
+                }
+                else
+                {
+                    using (Graphics g = Graphics.FromImage(renderCache))
+                    {
+                        MapRenderer.Render(Plugin.GameInfo, Map, g, cells, Layers, Scale, false, Globals.TheShapeCacheManager);
+                    }
+                }
+                dirtyCells.Clear();
             }
             else
             {
@@ -1219,9 +1231,15 @@ namespace MobiusEditor.Shell
         {
             Bitmap copy = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb);
             copy.SetResolution(96, 96);
-            Rectangle all = new Rectangle(0, 0, source.Width, source.Height);
-            BitmapData src = source.LockBits(all, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            BitmapData dst = copy.LockBits(all, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            CopyPixels(source, copy, Point.Empty);
+            return copy;
+        }
+
+        /// <summary>Replaces the pixels of the target from the given corner on with those of the source.</summary>
+        private static void CopyPixels(Bitmap source, Bitmap target, Point corner)
+        {
+            BitmapData src = source.LockBits(new Rectangle(0, 0, source.Width, source.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            BitmapData dst = target.LockBits(new Rectangle(corner, source.Size), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
             try
             {
                 byte[] row = new byte[source.Width * 4];
@@ -1234,9 +1252,18 @@ namespace MobiusEditor.Shell
             finally
             {
                 source.UnlockBits(src);
-                copy.UnlockBits(dst);
+                target.UnlockBits(dst);
             }
-            return copy;
+        }
+
+        private const MapLayerFlag NameLayers = MapLayerFlag.CellTriggers | MapLayerFlag.WaypointsIndic;
+
+        /// <summary>Draws the names of waypoints and cell triggers over the given cells, for the layers that are on.</summary>
+        private void DrawNames(Graphics g, Rectangle cells)
+        {
+            MapLayerFlag names = Layers & NameLayers;
+            if (names == MapLayerFlag.None) return;
+            IndicatorRenderer.RenderIndicators(g, Plugin, Map, Scale, names | (Layers & MapLayerFlag.Waypoints), MapLayerFlag.None, false, cells);
         }
 
         /// <summary>
@@ -1258,6 +1285,7 @@ namespace MobiusEditor.Shell
             {
                 g.TranslateTransform(-cellBlock.X * tile.Width, -cellBlock.Y * tile.Height);
                 MapRenderer.Render(Plugin.GameInfo, Map, g, cells, Layers, Scale, false, Globals.TheShapeCacheManager);
+                DrawNames(g, cellBlock);
             }
             return block;
         }

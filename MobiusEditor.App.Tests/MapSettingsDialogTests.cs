@@ -90,6 +90,54 @@ namespace MobiusEditor.App.Tests
         }
 
         [AvaloniaFact]
+        public void AHouseTheFileSaidNothingAboutIsSavedOnceItIsChanged()
+        {
+            MainWindow window = Open();
+            string[] Saved() => window.Document.Map.Houses.Where(h => h.Enabled).Select(h => h.Type.Name).OrderBy(n => n).ToArray();
+            foreach (MobiusEditor.Model.House house in window.Document.Map.Houses) house.Enabled = false;
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            foreach (object name in dialog.FindControl<ComboBox>("HouseCombo").Items)
+            {
+                dialog.FindControl<ComboBox>("HouseCombo").SelectedItem = name;
+                Dispatcher.UIThread.RunJobs();
+            }
+            Click(dialog, "OkButton");
+            Assert.Empty(Saved());
+
+            dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<ComboBox>("HouseCombo").SelectedItem = "Greece";
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<NumericUpDown>("CreditsNud").Value = 5000;
+            dialog.FindControl<ComboBox>("HouseCombo").SelectedItem = "Spain";
+            Dispatcher.UIThread.RunJobs();
+            Click(dialog, "OkButton");
+            Assert.Equal(new[] { "Greece" }, Saved());
+            window.Document.Undo();
+            Assert.Empty(Saved());
+        }
+
+        [AvaloniaFact]
+        public void ChangingAPlayerHouseNobodySitsInAddsNoCoopSeat()
+        {
+            MainWindow window = Open();
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<CheckBox>("CoopCheck").IsChecked = true;
+            dialog.FindControl<NumericUpDown>("SeatsNud").Value = 2;
+            Click(dialog, "OkButton");
+            dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<ComboBox>("HouseCombo").SelectedItem = "Multi5";
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<NumericUpDown>("CreditsNud").Value = 5000;
+            Click(dialog, "OkButton");
+            Assert.Equal(5000, House(window, "Multi5").Credits);
+            Assert.False(House(window, "Multi5").Enabled);
+        }
+
+        [AvaloniaFact]
         public void CancelLeavesTheHousesAlone()
         {
             MainWindow window = Open();

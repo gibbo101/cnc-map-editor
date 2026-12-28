@@ -160,7 +160,7 @@ namespace MobiusCli
 
         private static Point? At(Invocation inv) => inv.Option("at") is string at ? ObjectSpec.ParsePoint(at) : (Point?)null;
 
-        /// <summary>Adds another map of the same theatre to a Red Alert map, at the given cell or in the first empty place.</summary>
+        /// <summary>Adds another map of the same theatre to a Red Alert map, at the given cell, else where the two meet, else in the first empty place.</summary>
         public static int Stitch(Invocation inv, EditorSession session, TextWriter o)
         {
             string mapPath = MapArg(inv);
@@ -173,9 +173,12 @@ namespace MobiusCli
             Point? at = At(inv);
             IGamePlugin plugin = session.Load(mapPath, out _);
             Size size = MapStitch.PlayableSize(addPath);
-            Point corner = at ?? MapStitch.FindRoom(plugin.Map, size)
+            MapStitch.Meeting? meeting = at.HasValue ? null : MapStitch.FindMeeting(session, plugin, addPath);
+            if (meeting.HasValue) o.WriteLine(meeting.Value.Landmark == null ? "note: both maps show some of the same ground, so the second is laid over the first there"
+                : $"note: both maps have one {meeting.Value.Landmark}, so the second is laid over the first there");
+            Point corner = at ?? meeting?.Corner ?? MapStitch.FindRoom(plugin.Map, size)
                 ?? throw new ArgumentException($"no empty place for {size.Width} by {size.Height} cells; choose one with --at <x>,<y>");
-            MapStitch.Add(session, plugin, addPath, nod, corner, out string[] notes);
+            MapStitch.Add(session, plugin, addPath, nod, corner, out string[] notes, meeting?.Move ?? default);
             foreach (string n in notes) o.WriteLine("note: " + n);
             WriteMap(plugin, outPath);
             Rectangle bounds = plugin.Map.Bounds;

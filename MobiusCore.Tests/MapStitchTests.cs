@@ -133,17 +133,92 @@ namespace MobiusCore.Tests
         }
 
         [Fact]
-        public void WhereMapsOverlapTheAddedGroundWinsAndObjectsStay()
+        public void WhereMapsOverlapTheAddedOneReplacesGroundAndObjects()
         {
             string other = Other("overlap");
             IGamePlugin plugin = Open("Temperate");
             Map map = plugin.Map;
-            Place(map, "tsla", "Greece", new Point(20, 20));
+            Building rebuilt = Place(map, "tsla", "Greece", new Point(20, 20));
+            rebuilt.BasePriority = 1;
+            // One foot of this building is in the added area.
+            Place(map, "weap", "BadGuy", new Point(13, 18));
+            ObjectEdit.PlaceUnit(map, map.UnitTypes.First(u => u.Name == "2tnk"), map.HouseTypes.First(h => h.Name == "Greece"), new Point(26, 26));
+            ObjectEdit.PlaceTerrain(map, map.TerrainTypes.First(t => t.ExistsInTheater && t.Name == "t01"), new Point(12, 24));
             MapStitch.Add(EditorHost.Shared, plugin, other, false, new Point(15, 15), out string[] notes);
-            Assert.Equal("Greece", map.Buildings.OfType<Building>().Single(b => b.Location == new Point(20, 20)).Occupier.House.Name);
-            Assert.Contains(notes, n => n.Contains("tsla at 20,20 (no room)"));
+            Building tesla = map.Buildings.OfType<Building>().Single(b => b.Location == new Point(20, 20)).Occupier;
+            Assert.Equal(("BadGuy", 1), (tesla.House.Name, tesla.BasePriority));
+            Assert.Equal(new[] { "powr", "tsla" }, map.Buildings.OfType<Building>().Select(b => b.Occupier.Type.Name).OrderBy(n => n));
+            Assert.Null(map.Technos[new Point(26, 26)]);
+            Assert.Contains(map.Technos.OfType<Terrain>(), t => t.Location == new Point(12, 24));
             Assert.Null(map.Overlay[new Point(27, 27)]);
             Assert.NotNull(map.Templates[new Point(28, 12)]);
+            Assert.Contains(notes, n => n.StartsWith("3 object(s) that stood where it went"));
+            Assert.DoesNotContain(notes, n => n.Contains("no room"));
+        }
+
+        [Fact]
+        public void GroundTwoMapsShareIsFound()
+        {
+            string source = TiberianDawnSessionTests.CommunityMap;
+            IGamePlugin plugin = TiberianDawnImport.Convert(EditorHost.Shared, source, false, out _, new Point(30, 25));
+            MapStitch.Meeting expected = new MapStitch.Meeting(new Point(30, 25), Size.Empty, null);
+            Assert.Equal(expected, MapStitch.FindMeeting(EditorHost.Shared, plugin, source));
+            // Half of it is another map's by now, and the rest still tells where it was.
+            for (int cell = 0; cell < plugin.Map.Metrics.Length / 2; ++cell) plugin.Map.Templates[cell] = null;
+            Assert.Equal(expected, MapStitch.FindMeeting(EditorHost.Shared, plugin, source));
+            Assert.Null(MapStitch.FindMeeting(EditorHost.Shared, Open("Desert"), source));
+        }
+
+        /// <summary>A Tiberian Dawn map whose only buildings are comm centres on those cells.</summary>
+        private static string Eyes(string name, params Point[] at) => TiberianDawnImportTests.Fixture("stitch-eyes-" + name,
+            new[] { "[TERRAIN]", "[OVERLAY]", "[SMUDGE]", "[UNITS]", "[INFANTRY]", "[Base]", "Count=0", "[STRUCTURES]" }.Concat(at.Select((p, n) => $"{n:000}=GoodGuy,EYE,256,{p.Y * 64 + p.X},0,None")).ToArray());
+
+        [Fact]
+        public void MapsWithTheSameSuperweaponBuildingMeetAtItAndTheOpenOneMovesToMakeRoom()
+        {
+            string source = Eyes("one", new Point(30, 20));
+            Rectangle area = EditorHost.SharedFor(GameType.TiberianDawn).Load(source, out _).Map.Bounds;
+            Size inside = new Size(30 - area.X, 20 - area.Y);
+            IGamePlugin plugin = Open("TDTemperate");
+            Assert.Null(MapStitch.FindMeeting(EditorHost.Shared, plugin, source));
+            Building eye = Place(plugin.Map, "tdeye", "GoodGuy", new Point(20, 20));
+            MapStitch.Meeting meeting = MapStitch.FindMeeting(EditorHost.Shared, plugin, source).Value;
+            Point wanted = new Point(20, 20) - inside;
+            Size move = new Size(Math.Max(0, 1 - wanted.X), Math.Max(0, 1 - wanted.Y));
+            Assert.False(move.IsEmpty);
+            Assert.Equal(new MapStitch.Meeting(wanted + move, move, eye.Type.DisplayName), meeting);
+            // Two of them say nothing about which one is meant.
+            Assert.Null(MapStitch.FindMeeting(EditorHost.Shared, plugin, Eyes("two", new Point(30, 20), new Point(30, 30))));
+
+            MapStitch.Add(EditorHost.Shared, plugin, source, false, meeting.Corner, out string[] notes, meeting.Move);
+            Assert.Equal(new Point(20, 20) + move, plugin.Map.Buildings.OfType<Building>().Single(b => b.Occupier.Type.Name == "tdeye").Location);
+            Assert.Equal(Rectangle.Union(new Rectangle(OpenAt + move, new Size(20, 20)), new Rectangle(meeting.Corner, area.Size)), plugin.Map.Bounds);
+            Assert.Contains(notes, n => n.Contains("open map") && n.Contains("moved"));
+        }
+
+        [Fact]
+        public void MovingAMapTakesEverythingOnItAlong()
+        {
+            IGamePlugin plugin = Open("Temperate");
+            Map map = plugin.Map;
+            ObjectEdit.PlaceUnit(map, map.UnitTypes.First(u => u.Name == "2tnk"), map.HouseTypes.First(h => h.Name == "Greece"), new Point(26, 26));
+            map.CellTriggers[new Point(22, 23)] = new CellTrigger("abcd");
+            Smudge[] Bibs() => map.Smudge.Where(s => s.Value != null).Select(s => s.Value).ToArray();
+            int bibs = Bibs().Length;
+            MapStitch.Move(map, new Size(5, 7));
+            Assert.Equal(new Rectangle(15, 17, 20, 20), map.Bounds);
+            Assert.Equal(new Point(17, 19), map.Buildings.OfType<Building>().Single().Location);
+            Assert.Equal(0, map.Buildings.OfType<Building>().Single().Occupier.BasePriority);
+            Assert.Equal(new Point(31, 33), map.Technos.OfType<Unit>().Single().Location);
+            Assert.Equal((true, false), (map.Templates[new Point(33, 19)] != null, map.Templates[new Point(28, 12)] != null));
+            Assert.Equal((true, false), (map.Overlay[new Point(32, 34)] != null, map.Overlay[new Point(27, 27)] != null));
+            Assert.Equal("abcd", map.CellTriggers[new Point(27, 30)]?.Trigger);
+            Assert.Null(map.CellTriggers[new Point(22, 23)]);
+            Assert.Equal(new Point(15, 17), WaypointAt(map, "20"));
+            Assert.Equal(bibs, Bibs().Length);
+            string message = Assert.Throws<InvalidOperationException>(() => MapStitch.Move(map, new Size(100, 0))).Message;
+            Assert.Contains("no room to move", message);
+            Assert.Equal(new Rectangle(15, 17, 20, 20), map.Bounds);
         }
 
         [Fact]

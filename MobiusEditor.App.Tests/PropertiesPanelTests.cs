@@ -38,6 +38,28 @@ namespace MobiusEditor.App.Tests
             Dispatcher.UIThread.RunJobs();
         }
 
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ANewMapsSizeIsTheOneChosenFromTheList(bool withMod)
+        {
+            string map = Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini");
+            string[] args = { map, "--game", TestPaths.GameDir };
+            MainWindow window = new MainWindow(withMod ? args.Concat(new[] { "--mod", TestPaths.ModDir }).ToArray() : args);
+            window.Show();
+            Pump.UntilMapReady(window);
+            NewMapWindow dialog = window.OpenNewMapDialog();
+            Dispatcher.UIThread.RunJobs();
+            ComboBox sizes = dialog.FindControl<ComboBox>("SizePreset");
+            foreach (string label in sizes.Items.Cast<string>().Reverse())
+            {
+                sizes.SelectedItem = label;
+                Dispatcher.UIThread.RunJobs();
+                decimal? width = dialog.FindControl<NumericUpDown>("WidthNud").Value;
+                Assert.Contains("(" + width + " × " + width + ")", label);
+            }
+        }
+
         [AvaloniaFact]
         public void NewMapDialogCreatesAFreshMapInTheChosenTheater()
         {

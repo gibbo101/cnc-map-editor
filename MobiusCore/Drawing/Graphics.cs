@@ -165,9 +165,9 @@ namespace System.Drawing
         {
             if (!(image is Bitmap bm)) throw new ArgumentException("Unsupported image type.");
             if (ReferenceEquals(bm, target)) throw new InvalidOperationException("Cannot draw a bitmap onto itself.");
-            if ((attr?.Matrix == null || attr.Matrix.IsIdentity) && transform.IsIdentity && IsIntegral(src) && IsIntegral(dest) && src.Width == dest.Width && src.Height == dest.Height)
+            if ((attr?.Matrix == null || attr.Matrix.IsIdentity) && transform.IsWholePixelShift && IsIntegral(src) && IsIntegral(dest) && src.Width == dest.Width && src.Height == dest.Height)
             {
-                BlitUnscaled(bm, (int)src.Left, (int)src.Top, (int)dest.Left, (int)dest.Top, (int)src.Width, (int)src.Height);
+                BlitUnscaled(bm, (int)src.Left, (int)src.Top, (int)(dest.Left + transform.Skia.TransX), (int)(dest.Top + transform.Skia.TransY), (int)src.Width, (int)src.Height);
                 return;
             }
             using (SKPaint paint = new SKPaint { IsAntialias = false, BlendMode = Blend })
