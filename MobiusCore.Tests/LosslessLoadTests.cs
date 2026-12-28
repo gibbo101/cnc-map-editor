@@ -283,9 +283,9 @@ namespace MobiusCore.Tests
         [Fact]
         public void AnAttackTargetTheGameDoesNotKnowSurvivesASave()
         {
-            string[] teams = SavedSection(FixtureWithSection("TeamTypes", "zz=1,0,7,0,0,-1,-1,1,E1:2,2,0:12,0:3"), "TeamTypes", out string[] errors);
-            Assert.EndsWith(",2,0:12,0:3", Assert.Single(teams, l => l.StartsWith("zz=")));
-            Assert.Contains(errors, e => e.Contains("'zz'") && e.Contains("12"));
+            string[] teams = SavedSection(FixtureWithSection("TeamTypes", "zz=1,0,7,0,0,-1,-1,1,E1:2,2,0:99,0:3"), "TeamTypes", out string[] errors);
+            Assert.EndsWith(",2,0:99,0:3", Assert.Single(teams, l => l.StartsWith("zz=")));
+            Assert.Contains(errors, e => e.Contains("'zz'") && e.Contains("99"));
         }
 
         [Theory]

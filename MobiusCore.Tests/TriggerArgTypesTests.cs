@@ -268,7 +268,9 @@ namespace MobiusCore.Tests
             Assert.Equal((-1L, "None"), speech[0]);
             Assert.All(speech.Skip(1), o => Assert.False(string.Equals(RA.ActionDataTypes.VoxNames[o.Value], "none", System.StringComparison.OrdinalIgnoreCase)));
             List<(long Value, string Label)> targets = plugin.GetArgOptions(TriggerArgType.PreferredTarget);
-            Assert.Equal(RA.TeamMissionTypes.Attack.DropdownOptions.Select(o => ((long)o.Value, o.Label)).ToList(), targets);
+            // A mod's own targets follow the game's.
+            Assert.Equal(RA.TeamMissionTypes.Attack.DropdownOptions.Select(o => ((long)o.Value, o.Label))
+                .Concat(EditorHost.Shared.ModManifests.SelectMany(m => m.Quarries).Select(q => ((long)q.Id, q.Name))).ToList(), targets);
             Assert.Equal(new List<(long, string)> { (0, "Off"), (1, "On") }, plugin.GetArgOptions(TriggerArgType.BooleanSwitch));
             List<(long Value, string Label)> text = plugin.GetArgOptions(TriggerArgType.TextMessage);
             Assert.Equal(RA.ActionDataTypes.TextDesc.Length, text.Count);

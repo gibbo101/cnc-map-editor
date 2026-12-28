@@ -111,10 +111,12 @@ namespace MobiusEditor.Model
 
         /// <summary>Name of the mod whose manifest supplied this type; null for vanilla types.</summary>
         public string ModSource { get; set; }
-        /// <summary>The tile name in the theatre's tileset, when it differs from <see cref="Name"/>.</summary>
+        /// <summary>The tile name in the tilesets of the mod's own theatres, when it differs from <see cref="Name"/>.</summary>
         public string ArtName { get; set; }
-        public string TileName => ArtName ?? Name;
+        /// <summary>The tile name in the tileset of the theatre this was last initialised for.</summary>
+        public string TileName => tileName ?? Name;
 
+        private string tileName;
         private int tdShapeMultiplier = 1;
 
         /// <summary>
@@ -499,6 +501,8 @@ namespace MobiusEditor.Model
         {
             this.ExistsInTheater = false;
             this.Initialised = false;
+            this.tileName = theater.ModSource != null && ArtName != null ? ArtName : Name;
+            bool drawnHere = !theater.DrawsOnlyModTemplates || ModSource != null || Flags.HasFlag(TemplateTypeFlag.Clear);
             bool isGroup = Flags.HasFlag(TemplateTypeFlag.Group);
             bool[,] mask = null;
             LandType[] landTypes = null;
@@ -637,7 +641,7 @@ namespace MobiusEditor.Model
                 this.Initialised = true;
                 // If it 'exists' in the remastered tileset xml, it's supposed to exist,
                 // so mark it as existing regardless of whether the graphics were found.
-                this.ExistsInTheater = anyFound || tilesLen > 0;
+                this.ExistsInTheater = drawnHere && (anyFound || tilesLen > 0);
             }
             Thumbnail = found ? th : null;
             IconMask = mask;

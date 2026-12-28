@@ -40,6 +40,8 @@ namespace MobiusEditor.Model
         public bool IsRemasterTilesetFound { get; set; }
         /// <summary>The mod whose manifest adds this theatre; null for the game's own.</summary>
         public string ModSource { get; set; }
+        /// <summary>True when the mod's DLL draws only its own templates here, under their art names, and clear ground for all others.</summary>
+        public bool DrawsOnlyModTemplates { get; set; }
         /// <summary>Overlays this theatre draws from numbered variant tiles: overlay name to (art prefix, variant count).</summary>
         public IReadOnlyDictionary<string, (string Art, int Variants)> OverlayArt { get; set; }
 

@@ -171,6 +171,28 @@ namespace MobiusCore.Tests
             Assert.NotNull(shore.Thumbnail);
         }
 
+        private static TemplateType Template(IGamePlugin plugin, string name) => plugin.Map.TemplateTypes.Single(t => t.Name == name);
+
+        [Fact]
+        public void ATemplateWithArtOfItsOwnIsOfferedOnlyOnTheModsTheatres()
+        {
+            // Red Alert's temperate tileset has an SH51 of its own, which is not TDSH51's art.
+            IGamePlugin plugin = EditorHost.Shared.New("Temperate", out _);
+            Assert.True(Template(plugin, "sh51").ExistsInTheater);
+            Assert.False(Template(plugin, "tdsh51").ExistsInTheater);
+            Assert.True(Template(EditorHost.Shared.New("Desert", out _), "tdsh51").ExistsInTheater);
+        }
+
+        [Fact]
+        public void TheGamesOwnTemplatesAreNotOfferedOnTheTheatresOfAModThatNamesItsArt()
+        {
+            EditorSession session = Session(TheaterMod());
+            IGamePlugin plugin = session.New("TDTemperate", out _);
+            Assert.False(Template(plugin, "w1").ExistsInTheater);
+            Assert.True(Template(plugin, "clear1").ExistsInTheater);
+            Assert.True(Template(session.New("Temperate", out _), "w1").ExistsInTheater);
+        }
+
         [Fact]
         public void ATemplatePlacedOnTheModsTheatreSavesInTheMapPackAndReloads()
         {

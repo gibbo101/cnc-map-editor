@@ -192,8 +192,10 @@ format 1): `remap_table`, `no_image_rule`.
   read as clear, characters beyond `width*height` are ignored — the editor's historical
   parse, which the TF generator relies on for a few damaged source strings.
 - `mask` — icon usage, `'0'` removes an icon, rows separated by spaces; `null` = all icons.
-- `art` — optional: the template's tile name in a theatre's tileset, when it differs from
-  `name` (a TD template the DLL sends as TD's own name: `tdsh17` draws as `sh17`).
+- `art` — optional: the template's tile name on the mod's own theatres, when it differs from
+  `name` (a TD template the DLL sends as TD's own name: `tdsh17` draws as `sh17`). The game's
+  theatres keep to `name`. When a manifest gives any template `art`, its theatres offer only the
+  manifest's templates and clear ground, as such a DLL draws nothing else there.
 - **No theatre data**: availability is resolved at runtime from the tileset XML
   (`TemplateType.Init`), so a template exists exactly where the mod ships art for it.
 
