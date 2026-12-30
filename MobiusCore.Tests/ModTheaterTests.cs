@@ -143,6 +143,19 @@ namespace MobiusCore.Tests
             return WriteMod("TfWithTheaters", tf);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ASessionFindsItsModsTheatreAfterAnotherSessionWasOpened(bool fromFile)
+        {
+            EditorSession modded = Session(TheaterMod());
+            string map = TestPaths.Output("theatre-of-its-session.ini");
+            File.WriteAllText(map, "[Basic]\nName=Shore\n[Map]\nTheater=TDTemperate\nX=1\nY=1\nWidth=30\nHeight=30\n");
+            new EditorSession(TestPaths.GameDir, GameType.RedAlert, new string[0]);
+            IGamePlugin plugin = fromFile ? modded.Load(map, out _) : modded.New("TDTemperate", out _);
+            Assert.True(Template(plugin, "tdsh1").ExistsInTheater);
+        }
+
         private static EditorSession Session(string mod) => new EditorSession(TestPaths.GameDir, GameType.RedAlert, new[] { mod });
 
         [Fact]

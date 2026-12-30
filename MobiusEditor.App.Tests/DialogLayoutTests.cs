@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -37,6 +38,12 @@ namespace MobiusEditor.App.Tests
             MainWindow window = new MainWindow(new[] { Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini"), "--game", TestPaths.GameDir });
             window.Show();
             Pump.UntilMapReady(window);
+            Assert.Equal("Opened scm05ea.ini", window.FindControl<TextBlock>("StatusLabel").Text);
+            Control houseLabel = window.FindControl<TextBlock>("HouseLabel"), house = window.FindControl<ComboBox>("HouseCombo");
+            Assert.Equal(house.TranslatePoint(default, window).Value.Y + house.Bounds.Height / 2, houseLabel.TranslatePoint(default, window).Value.Y + houseLabel.Bounds.Height / 2, 1.0);
+            TextBlock[] names = window.GetVisualDescendants().OfType<TextBlock>().Where(l => l.IsEffectivelyVisible && l.DataContext is PaletteEntry).ToArray();
+            Assert.NotEmpty(names);
+            Assert.All(names, n => Assert.True(n.TextTrimming == Avalonia.Media.TextTrimming.CharacterEllipsis && Equals(ToolTip.GetTip(n.FindAncestorOfType<DockPanel>()), n.Text)));
             MapSettingsWindow settings = window.OpenSettingsDialog();
             TabControl tabs = settings.FindControl<TabControl>("Tabs");
             for (int tab = 0; tab < tabs.ItemCount; ++tab)

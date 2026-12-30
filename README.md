@@ -3,6 +3,19 @@
 A map editor for Command & Conquer Remastered (Red Alert and Tiberian Dawn), for Linux and Windows, that
 understands mods: vanilla, Tiberian Factions, or any mod that ships an editor manifest.
 
+## Download
+
+| System | Download |
+|---|---|
+| Windows 10 or later, 64-bit | [cnc-map-editor-windows-x64.zip](https://github.com/gibbo101/cnc-map-editor/releases/latest/download/cnc-map-editor-windows-x64.zip) |
+| Linux, 64-bit | [cnc-map-editor-linux-x64.tar.gz](https://github.com/gibbo101/cnc-map-editor/releases/latest/download/cnc-map-editor-linux-x64.tar.gz) |
+
+Unpack it anywhere and run `cncmap-editor`. You need the Command & Conquer Remastered Collection from Steam and
+nothing else. The [manual](https://gibbo101.github.io/cnc-map-editor-manual/) shows how to make a map, and the
+[releases page](https://github.com/gibbo101/cnc-map-editor/releases) lists what changed.
+
+## Where it comes from
+
 The core (file formats, codecs, map model, renderer) is derived from Nyerguds' Mobius Map
 Editor, itself derived from EA's released editor source. Licence: GPL v3 with EA's Section 7
 additional terms — see `LICENSE.txt`. The WinForms shell is replaced, not ported.
@@ -128,4 +141,5 @@ Factions mod is loaded automatically (`--no-mod` opts out).
 ## Release packages
 
 `./package-release.sh` builds the Windows zip and the Linux tar.gz into `publish/release/`, both
-self-contained and both from the version in `Directory.Build.props`. It uploads nothing.
+self-contained and both from the version in `Directory.Build.props`. It uploads nothing: publish them as a
+GitHub release tagged `v<version>`, with these file names, because the download links above use them.

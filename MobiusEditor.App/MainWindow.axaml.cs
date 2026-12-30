@@ -212,6 +212,7 @@ namespace MobiusEditor.App
             try
             {
                 await System.Threading.Tasks.Task.Run(() => document.Open(path));
+                if (document.LoadNotes.Length == 0) StatusLabel.Text = "Opened " + Path.GetFileName(path);
             }
             catch (OtherGameMapException ex)
             {
@@ -795,11 +796,25 @@ namespace MobiusEditor.App
             if (cell != null && cell != lastPaintCell && SelectedWaypoint < 0)
             {
                 pointerSubPixel = SubPixelUnder(e);
-                if (painting) Paint(cell.Value);
-                else if (erasing) EraseAt(cell.Value);
+                foreach (System.Drawing.Point passed in CellsTo(cell.Value))
+                {
+                    if (painting) Paint(passed);
+                    else if (erasing) EraseAt(passed);
+                }
             }
+            // A stroke that leaves the map goes on where it comes back, with nothing drawn between.
+            if (cell == null) lastPaintCell = null;
             UpdateGhost(cell);
             StatusLabel.Text = cell == null ? "" : document.Describe(cell.Value);
+        }
+
+        /// <summary>The cells in a straight line from the stroke's last one to this, which the pointer may have jumped to.</summary>
+        private IEnumerable<System.Drawing.Point> CellsTo(System.Drawing.Point cell)
+        {
+            System.Drawing.Point from = lastPaintCell ?? cell;
+            int steps = Math.Max(1, Math.Max(Math.Abs(cell.X - from.X), Math.Abs(cell.Y - from.Y)));
+            return Enumerable.Range(1, steps).Select(i => new System.Drawing.Point(
+                from.X + (int)Math.Round((cell.X - from.X) * i / (double)steps), from.Y + (int)Math.Round((cell.Y - from.Y) * i / (double)steps))).ToList();
         }
 
         private void Paint(System.Drawing.Point cell)
@@ -936,12 +951,19 @@ namespace MobiusEditor.App
                 SetPaletteRows(UnitPalette, GroupedEntries(document.AvailableUnits()));
                 SetPaletteRows(InfantryPalette, GroupedEntries(document.AvailableInfantry()));
                 SetPaletteRows(SmudgePalette, document.AvailableSmudge().Select(t => new PaletteEntry(MobiusEditor.Shell.PaletteItem.From(t))));
-                SetPaletteRows(WaypointPalette, document.Map.Waypoints.Select((w, i) => (object)(i + ": " + w.Name)));
                 placementHouses = new MobiusEditor.Shell.HousePicker(document.Map.HouseTypes);
                 HouseCombo.ItemsSource = placementHouses.Labels;
                 HouseCombo.SelectedIndex = 0;
                 HouseCombo.IsEnabled = true;
                 paletteForPlugin = document.Plugin;
+            }
+            // A map's kind decides what its first waypoints are called.
+            List<string> waypoints = document.Map.Waypoints.Select((w, i) => i + ": " + w.Name).ToList();
+            if (!paletteAllRows.TryGetValue(WaypointPalette, out List<object> knownWaypoints) || !knownWaypoints.OfType<string>().SequenceEqual(waypoints))
+            {
+                int selected = SelectedWaypoint;
+                SetPaletteRows(WaypointPalette, waypoints);
+                if (selected >= 0 && selected < waypoints.Count) WaypointPalette.SelectedItem = waypoints[selected];
             }
             // The eligible cell triggers follow the trigger list; rebuild only when it actually changed.
             List<string> cellTriggers = document.AvailableCellTriggers().ToList();

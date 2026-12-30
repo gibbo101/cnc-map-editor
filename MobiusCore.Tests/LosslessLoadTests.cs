@@ -54,6 +54,22 @@ namespace MobiusCore.Tests
             Assert.Contains(saved.Skip(idx + 1).TakeWhile(l => !l.StartsWith("[")), l => l.EndsWith(savedLineSuffix));
         }
 
+        [Theory]
+        [InlineData("no", false)]
+        [InlineData("0", false)]
+        [InlineData("False", false)]
+        [InlineData("yes", true)]
+        [InlineData("1", true)]
+        [InlineData("true", true)]
+        public void AFlagWrittenByHandReadsAsTheGameReadsIt(string written, bool solo)
+        {
+            System.Collections.Generic.List<string> lines = File.ReadAllLines(Path.Combine(TestPaths.OfficialMapsDir, "scm111ea.ini")).Where(l => !l.StartsWith("SoloMission")).ToList();
+            lines.Insert(lines.IndexOf("[Basic]") + 1, "SoloMission=" + written);
+            string path = TestPaths.Output("solo-flag.ini");
+            File.WriteAllLines(path, lines);
+            Assert.Equal(solo, EditorHost.Shared.Load(path, out _).Map.BasicSection.SoloMission);
+        }
+
         [Fact]
         public void UnknownOverlayIdsSurviveSaveAndAreReported()
         {

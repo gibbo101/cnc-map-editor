@@ -757,7 +757,11 @@ namespace MobiusEditor.Utility
                     try
                     {
                         TypeConverter converter = propertyDescriptors.Find(iniKey, false)?.Converter ?? TypeDescriptor.GetConverter(property.PropertyType);
-                        if (converter.CanConvertFrom(context, typeof(string)))
+                        if (converter is BooleanConverter)
+                        {
+                            property.SetValue(data, YesNoBooleanTypeConverter.Parse(section[iniKey]));
+                        }
+                        else if (converter.CanConvertFrom(context, typeof(string)))
                         {
                             property.SetValue(data, converter.ConvertFromString(context, section[iniKey]));
                         }

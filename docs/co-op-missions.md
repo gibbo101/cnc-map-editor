@@ -66,8 +66,9 @@ What to know:
 In Settings…, on the Co-op tab, tick "Co-op mission", set the number of players and pick the side each
 one plays. The players are the houses Multi1, Multi2 and so on.
 
-- **Starts:** place waypoint 0 for player 1, waypoint 1 for player 2, and so on. The lobby shows a
-  seat for each.
+- **Starts:** place waypoint 0 for player 1, waypoint 1 for player 2, and so on.
+- **Seats in the lobby:** the game counts every waypoint on the map as a seat, up to 8, so the lobby can
+  show more seats than the mission has players. Leave the extra ones empty, without computer players.
 - **What the players begin with:** nobody gets an MCV by itself. Give each player's house a base, an
   MCV or reinforcements.
 - **Construction yards:** each faction has its own, and it decides what a player can build. The same
@@ -97,7 +98,7 @@ Save as `.mpr` in the folder the editor suggests, `Documents\CnCRemastered\Local
 A `.json` and a `.tga` of the same name appear beside it, and the game needs all three. In the game,
 host a LAN game and pick the map on the Custom tab.
 
-A co-op mission starts only when a person sits in every seat, so testing one takes as many players
-as it has seats.
+A co-op mission starts only when every player it is made for is there and no computer player is in the
+lobby, so testing one takes as many people as it has players.
 
 Save writes over the open map. The first time in a session, it keeps what the file held as `.bak`.

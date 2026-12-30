@@ -167,8 +167,14 @@ namespace MobiusEditor.App.Tests
             MainWindow window = new MainWindow(new[] { Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini"), "--game", TestPaths.GameDir });
             window.Show();
             Pump.UntilMapReady(window);
+            window.Document.EditMapSettings(() => window.Document.Map.BasicSection.SoloMission = true);
+            Dispatcher.UIThread.RunJobs();
+            ListBox waypoints = window.FindControl<ListBox>("WaypointPalette");
             MapSettingsWindow dialog = window.OpenSettingsDialog();
             Assert.False(dialog.FindControl<CheckBox>("CoopCheck").IsChecked);
+            Assert.Equal(Avalonia.Layout.HorizontalAlignment.Center, dialog.FindControl<Button>("OkButton").HorizontalContentAlignment);
+            Assert.Equal("0: 0", waypoints.Items[0]);
+            waypoints.SelectedIndex = 5;
             dialog.FindControl<CheckBox>("CoopCheck").IsChecked = true;
             dialog.FindControl<NumericUpDown>("SeatsNud").Value = 3;
             StackPanel seats = dialog.FindControl<StackPanel>("SeatsPanel");
@@ -178,6 +184,9 @@ namespace MobiusEditor.App.Tests
             Click(dialog, "OkButton");
             ICoopMap map = (ICoopMap)window.Document.Plugin;
             Assert.True(map.IsCoopMission);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("0: P0", waypoints.Items[0]);
+            Assert.Equal("5: P5", waypoints.SelectedItem);
             Assert.Equal(3, map.CoopSeats.Count());
             Assert.Equal("Nod", map.GetExtraValue("Multi2", "Side"));
             Assert.Equal("50", map.GetExtraValue("E1", "Cost"));

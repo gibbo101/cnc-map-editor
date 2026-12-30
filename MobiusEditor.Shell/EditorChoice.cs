@@ -75,11 +75,11 @@ namespace MobiusEditor.Shell
         public static List<ModInfo> Ordered(IEnumerable<ModInfo> mods) =>
             mods.OrderBy(m => m.EditorManifestPath == null).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
-        /// <summary>The mods to start with when nothing is chosen yet: those that teach the editor types, the newest where several define the same ones.</summary>
+        /// <summary>The mods to start with when nothing is chosen yet: those that teach the editor types, the newest where several define the same ones, and of the same version the release.</summary>
         public static List<string> Suggested(IEnumerable<ModInfo> mods)
         {
             List<ModInfo> suggested = new List<ModInfo>();
-            foreach (ModInfo mod in mods.Where(m => m.EditorManifestPath != null).OrderByDescending(m => Version.TryParse(m.Version, out Version v) ? v : new Version(0, 0)))
+            foreach (ModInfo mod in mods.Where(m => m.EditorManifestPath != null).OrderByDescending(m => Version.TryParse(m.Version, out Version v) ? v : new Version(0, 0)).ThenBy(m => m.Name.Contains("beta", StringComparison.OrdinalIgnoreCase)))
             {
                 if (Clash(suggested.Append(mod)) == null) suggested.Add(mod);
             }

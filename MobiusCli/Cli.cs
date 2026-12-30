@@ -55,6 +55,8 @@ namespace MobiusCli
         /// <summary>Runs one command; returns the process exit code. Errors go to stderr, results to stdout.</summary>
         public static int Run(string[] args, TextWriter stdout, TextWriter stderr)
         {
+            stdout = new PlainTextWriter(stdout);
+            stderr = new PlainTextWriter(stderr);
             Invocation inv = Invocation.Parse(args);
             CoreDiagnostics.Report = (title, message) => stderr.WriteLine(title + ": " + message);
             try

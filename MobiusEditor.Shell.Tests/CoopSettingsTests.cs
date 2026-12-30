@@ -99,6 +99,24 @@ namespace MobiusEditor.Shell.Tests
         }
 
         [Fact]
+        public void ASkirmishMapWhoseLobbyWillShowMoreSeatsThanItHasStartsIsWarnedAbout()
+        {
+            using (MapDocument doc = NewMission(2))
+            {
+                doc.EditMapSettings(() => new CoopSettings { IsCoop = false }.Apply((ICoopMap)doc.Plugin));
+                Start(doc, 0, 20, 20);
+                Start(doc, 1, 25, 20);
+                Assert.DoesNotContain("lobby", doc.Warnings ?? "");
+                Start(doc, 8, 30, 20);
+                Assert.Contains("The lobby will show 3 seats, but the map has 2 player starts", doc.Warnings);
+                for (int waypoint = 9; waypoint < 20; ++waypoint) Start(doc, waypoint, 30, 11 + waypoint);
+                Assert.Contains("The lobby will show 8 seats", doc.Warnings);
+                for (int player = 2; player < 8; ++player) Start(doc, player, 20 + player, 25);
+                Assert.DoesNotContain("lobby", doc.Warnings ?? "");
+            }
+        }
+
+        [Fact]
         public void ABundledMissionReadsAsItIsAndIsNotWarnedAbout()
         {
             using (MapDocument doc = new MapDocument(EditorHost.Shared))

@@ -62,6 +62,13 @@ namespace MobiusEditor.Shell.Tests
         }
 
         [Fact]
+        public void OfTwoModsOfTheSameVersionTheReleaseIsSuggestedNotItsBeta()
+        {
+            List<ModInfo> mods = EditorChoice.Ordered(new[] { Mod("Factions BETA", "6.53", "ZZONE"), Mod("Factions for Red Alert", "6.53", "ZZONE") });
+            Assert.Equal(new[] { "/Factions for Red Alert" }, EditorChoice.Suggested(mods));
+        }
+
+        [Fact]
         public void TheSettingsHaveAPlaceBeforeAnyProgramMadeTheSettingsFolder()
         {
             if (OperatingSystem.IsWindows()) return;

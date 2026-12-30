@@ -104,6 +104,7 @@ namespace MobiusEditor.Headless
 
         public TheaterType PeekTheater(string mapPath)
         {
+            Globals.TheModManifests[manifestGame] = ModManifests;
             string text = File.ReadAllText(mapPath);
             System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(text, @"(?im)^\s*Theater\s*=\s*([A-Za-z]+)");
             TheaterType[] theaters = GameInfo.AllTheaters.ToArray();
@@ -183,6 +184,7 @@ namespace MobiusEditor.Headless
         public IGamePlugin New(string theaterName, out string[] errors, bool bigGrid = false)
         {
             if (bigGrid && BigGridMod == null) throw new InvalidOperationException("no loaded mod declares the 256 grid (a \"map\" section in its mapeditor.json)");
+            Globals.TheModManifests[manifestGame] = ModManifests;
             TheaterType[] theaters = GameInfo.AllTheaters.ToArray();
             TheaterType theater = theaters.FirstOrDefault(t => t.Name.Equals(theaterName ?? "", StringComparison.OrdinalIgnoreCase)) ?? theaters[0];
             PrepareTheater(theater);

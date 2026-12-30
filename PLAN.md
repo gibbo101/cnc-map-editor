@@ -255,12 +255,12 @@ would only tempt the native editor to slip. Not part of the plan.
 **Done:**
 - The editor runs on Windows. Started without options it asks for the game folder and the mods
   (`GameAndModsWindow`, `EditorChoice`) and keeps the answer. Mods that define the same types can't
-  be ticked together, and the newest is suggested.
+  be ticked together, and the newest is suggested, before a beta of the same version.
 - `TiberianDawnImport` turns a TD map into a RA one in the mod's theatre and types: Open… offers it,
   `cncmap convert-td` does it from the shell. Triggers and team types aren't converted. All 107 of
   EA's maps convert, and the ground matches TF's own converter but for 28 cells.
 - Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
-  start, win or lose, and its `.json` lists one start per player, as the lobby counts them.
+  start, win or lose, and its `.json` lists one start per player.
 - Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open
   RA map of the same theatre, `cncmap stitch` and "Add map…" use it, and undo is one step. `MapCopy`
   does the copying for this and for the conversion. `FindMeeting` finds where two maps of one battlefield
@@ -284,11 +284,18 @@ would only tempt the native editor to slip. Not part of the plan.
   nowhere else, Red Alert's own on Red Alert's theatres. TF sends anything else as clear ground.
   Tiles already in a map stay.
 
-**Not verified:** real Windows. The Windows build ran under Proton's Wine only. No converted map was
-played in the game.
+**Tried on Windows 11 (2026-12-30):** the command line writes the same files as on Linux, and the window finds
+Steam, the game and the mods, converts, joins, saves and undoes. A skirmish map made there played in the game.
 
-**Next:** Luke tries the Windows zip, then the GitHub release and the README's download links, which
-wait for his yes.
+**The lobby's seats:** for a custom map the launcher shows as many seats as the `.mpr` has `[Waypoints]` lines,
+at most 8 (6 in Tiberian Dawn), and reads the `.json` only for the preview. So a co-op map shows more seats than
+its players. TF's DLL can correct that and the editor can't, as teams need their waypoints; for a skirmish map
+the editor warns.
+
+**Not verified:** no joined map was played in the game.
+
+**Releases:** the version is in `Directory.Build.props`. `package-release.sh` builds both downloads, and the README
+links to the newest release's files by name, so keep the names and don't mark a release as a pre-release.
 
 **Idea for OCC (Luke, 2026-12-28), not looked into:** more than one theatre in a map. A map names one
 theatre and the launcher draws its ground from that theatre's tileset, so it needs work in the game,

@@ -4553,6 +4553,15 @@ namespace MobiusEditor.RedAlert
             {
                 errors.Add("A player start waypoint of this co-op mission is outside the map bounds.");
             }
+            if (!Map.BasicSection.SoloMission && !IsCoopMission)
+            {
+                int starts = Map.Waypoints.Count(w => w.Flags.HasFlag(WaypointFlag.PlayerStart) && w.Cell.HasValue);
+                int lobbySeats = Math.Min(Map.Waypoints.Count(w => w.Cell.HasValue), 8);
+                if (starts >= 2 && lobbySeats > starts)
+                {
+                    errors.Add(String.Format("The lobby will show {0} seats, but the map has {1} player starts: the game counts every waypoint. Take the other waypoints away, or leave the extra seats empty.", lobbySeats, starts));
+                }
+            }
             if (!Map.BasicSection.SoloMission && IsCoopMission)
             {
                 int seats = CoopSeats.Count();

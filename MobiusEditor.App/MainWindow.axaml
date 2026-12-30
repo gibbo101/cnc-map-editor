@@ -6,12 +6,12 @@
         Title="C&amp;C Map Editor" Width="1280" Height="800">
   <Window.DataTemplates>
     <DataTemplate x:DataType="app:PaletteEntry">
-      <StackPanel Orientation="Horizontal" Spacing="6">
+      <DockPanel HorizontalSpacing="6" Background="Transparent" ToolTip.Tip="{Binding Label}">
         <Border Width="40" Height="40" Background="#20808080">
           <Image Source="{Binding Image}" Stretch="Uniform" />
         </Border>
-        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-      </StackPanel>
+        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
     </DataTemplate>
     <DataTemplate x:DataType="app:PaletteHeader">
       <TextBlock Text="{Binding Label}" FontWeight="Bold" Opacity="0.7" Margin="0,6,0,2" />
@@ -37,8 +37,10 @@
       <Button Name="TriggersButton" Content="Triggers…" IsEnabled="False" />
       <Button Name="TeamsButton" Content="Teams…" IsEnabled="False" />
       <Separator Width="12" />
-      <TextBlock VerticalAlignment="Center" Text="House:" />
-      <ComboBox Name="HouseCombo" MinWidth="110" IsEnabled="False" />
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Name="HouseLabel" VerticalAlignment="Center" Text="House:" />
+        <ComboBox Name="HouseCombo" MinWidth="110" IsEnabled="False" />
+      </StackPanel>
       <Separator Width="12" />
       <ToggleButton Name="EraserButton" Content="Eraser" IsEnabled="False" />
       <Separator Width="12" />

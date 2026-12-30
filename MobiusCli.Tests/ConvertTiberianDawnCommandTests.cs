@@ -50,6 +50,9 @@ namespace MobiusCli.Tests
             Assert.True(code == 0, stderr);
             System.Drawing.Size size = MobiusEditor.Headless.MapStitch.PlayableSize(TiberianDawnSessionTests.CommunityMap);
             Assert.Contains($"at {1 + size.Width},1", stdout);
+            // A console that isn't set to Unicode turns an arrow into a control character.
+            Assert.Contains("0->", stdout);
+            Assert.DoesNotContain(stdout, c => c > 127);
             Assert.Contains("experimental", stdout);
             Assert.Equal(new System.Drawing.Size(size.Width * 2, size.Height), MobiusEditor.Headless.MapStitch.PlayableSize(both));
         }

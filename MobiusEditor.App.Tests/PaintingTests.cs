@@ -68,6 +68,33 @@ namespace MobiusEditor.App.Tests
             Assert.Null(window.Document.Map.Templates[20, 20]);
         }
 
+        [AvaloniaTheory]
+        [InlineData(22, 10)]
+        [InlineData(22, 16)]
+        [InlineData(5, 20)]
+        public void AFastDragLeavesNoGaps(int toX, int toY)
+        {
+            MainWindow window = OpenTemperate();
+            ListBox overlays = window.FindControl<ListBox>("OverlayPalette");
+            overlays.SelectedItem = overlays.Items.OfType<PaletteEntry>().Single(p => (p.Type as OverlayType)?.Name == "sbag");
+            CellGrid<Overlay> map = window.Document.Map.Overlay;
+            Point from = CellCenter(window, 5, 10);
+            int tile = (int)(128 * window.Document.Scale);
+            from = new Point(from.X + 5 * tile, from.Y);
+            Point to = new Point(from.X + (toX - 10) * tile, from.Y + (toY - 10) * tile);
+            int Bags() => map.Count(o => o.Value?.Type.Name == "sbag");
+            int before = Bags();
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(to);
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(System.Math.Max(System.Math.Abs(toX - 10), System.Math.Abs(toY - 10)) + 1, Bags() - before);
+
+            window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(before, Bags());
+        }
+
         [AvaloniaFact]
         public void SelectingAnOverlayPaintsItAndDeselectsTheTemplateBrush()
         {
