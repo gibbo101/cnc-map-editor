@@ -45,7 +45,11 @@ namespace MobiusEditor.Shell
             Map map = plugin.Map;
             map.BasicSection.SoloMission = false;
             Dictionary<int, HouseType> seats = Enumerable.Range(0, MaxSeats).Select(i => (Index: i, House: map.HouseTypes.FirstOrDefault(h => h.Name == SeatName(i)))).Where(s => s.House != null).ToDictionary(s => s.Index, s => s.House);
-            if (HandOver != null) CoopHandOver.Run(map, HandOver, seats.Where(s => s.Key < Seats).OrderBy(s => s.Key).Select(s => s.Value).ToArray());
+            if (HandOver != null)
+            {
+                CoopHandOver.Run(map, HandOver, seats.Where(s => s.Key < Seats).OrderBy(s => s.Key).Select(s => s.Value).ToArray());
+                CoopHandOver.PlaceStarts(map, Seats);
+            }
             if (!seats.Any(s => s.Key < Seats && s.Value.Name.Equals(map.BasicSection.Player, StringComparison.OrdinalIgnoreCase))) map.BasicSection.Player = SeatName(0);
             foreach ((int index, HouseType seat) in seats)
             {

@@ -67,7 +67,9 @@ one plays. The players are the houses Multi1, Multi2 and so on.
 
 **Making a single-player mission co-op:** the tab also offers to give player 1 what the single player has:
 units, buildings, teams, triggers, the win and the loss. Every player gets that house's credits, tech
-level, edge and allies. It is one undo step. Then share it out: change the owner of what the others
+level, edge and allies, and a start beside the single player's. Where the mission's teams already use waypoint 0,
+1 and so on for their routes, those points get other numbers, so the starts can be moved freely. It is
+one undo step. Then share it out: change the owner of what the others
 should have, and for each of them add a trigger with "All Destroyed..." for their house and "Loser is...".
 
 - **Starts:** place waypoint 0 for player 1, waypoint 1 for player 2, and so on.

@@ -109,6 +109,32 @@ namespace MobiusEditor.Shell.Tests
             }
         }
 
+        private static int?[] RouteCells(MapDocument doc) =>
+            doc.Map.TeamTypes.SelectMany(t => t.Missions).Where(m => m.Mission.ArgType == TeamMissionArgType.Waypoint).Select(m => doc.Map.Waypoints[m.Argument].Cell).ToArray();
+
+        [Fact]
+        public void TeamsKeepTheirRoutesWhenThePlayersTakeTheirWaypoints()
+        {
+            using (MapDocument doc = new MapDocument(EditorHost.Shared))
+            {
+                doc.Open(Path.Combine(TestPaths.ModDir, "CCDATA", "TFTG403.INI"));
+                int?[] routes = RouteCells(doc), before = doc.Map.Waypoints.Select(w => w.Cell).ToArray();
+                Assert.NotEmpty(routes);
+                CoopSettings coop = CoopSettings.Read((ICoopMap)doc.Plugin);
+                coop.IsCoop = true;
+                doc.EditMapSettings(() => coop.Apply((ICoopMap)doc.Plugin));
+                Assert.Equal(routes, RouteCells(doc));
+                Assert.DoesNotContain(doc.Map.TeamTypes.SelectMany(t => t.Missions), m => m.Mission.ArgType == TeamMissionArgType.Waypoint && m.Argument < 2);
+                int home = doc.Map.Waypoints.First(w => w.Flags.HasFlag(WaypointFlag.Home)).Cell.Value;
+                Assert.Equal(new int?[] { home, home + 1 }, doc.Map.Waypoints.Take(2).Select(w => w.Cell));
+                Assert.Equal(before.Skip(2).Take(6), doc.Map.Waypoints.Skip(2).Take(6).Select(w => w.Cell));
+                Assert.DoesNotContain("no player start", doc.Warnings ?? "");
+                doc.Undo();
+                Assert.Equal(before, doc.Map.Waypoints.Select(w => w.Cell));
+                Assert.Equal(routes, RouteCells(doc));
+            }
+        }
+
         [Fact]
         public void TheSinglePlayersForcesCanStayWhereTheyAre()
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using MobiusEditor.Interface;
 using MobiusEditor.Model;
@@ -9,7 +10,7 @@ namespace MobiusEditor.Shell
 {
     /// <summary>
     /// Makes a single-player mission's player the first of its co-op players: the first gets everything the player's house
-    /// has and does in the script, and all of them its settings.
+    /// has and does in the script, and all of them its settings and a start.
     /// </summary>
     internal static class CoopHandOver
     {
@@ -52,10 +53,58 @@ namespace MobiusEditor.Shell
             }
         }
 
-        /// <summary>Puts back, when called, who owns what and what each trigger does as they are now.</summary>
+        /// <summary>
+        /// Frees the waypoints that are the players' starts by giving the script's own points among them other numbers, then
+        /// puts each start that has no place beside the single player's.
+        /// </summary>
+        public static void PlaceStarts(Map map, int seats)
+        {
+            for (int start = 0; start < seats; ++start)
+            {
+                (Func<long> Get, Action<long> Set)[] uses = WaypointUses(map).Where(u => u.Get() == start).ToArray();
+                if (uses.Length == 0 || !map.Waypoints[start].Cell.HasValue) continue;
+                int free = Array.FindIndex(map.Waypoints, w => w.Flags == WaypointFlag.None && !w.Cell.HasValue);
+                if (free < 0) return;
+                (map.Waypoints[free].Cell, map.Waypoints[start].Cell) = (map.Waypoints[start].Cell, null);
+                foreach ((Func<long> _, Action<long> set) in uses) set(free);
+            }
+            if (!(map.Waypoints.FirstOrDefault(w => w.Flags.HasFlag(WaypointFlag.Home))?.Cell is int home) || !map.Metrics.GetLocation(home, out Point at)) return;
+            for (int start = 0; start < seats; ++start)
+            {
+                int x = at.X + start < map.Bounds.Right ? at.X + start : at.X - start;
+                if (!map.Waypoints[start].Cell.HasValue && map.Metrics.GetCell(new Point(x, at.Y), out int cell)) map.Waypoints[start].Cell = cell;
+            }
+        }
+
+        /// <summary>Every place where the script names a waypoint by its number.</summary>
+        private static IEnumerable<(Func<long> Get, Action<long> Set)> WaypointUses(Map map)
+        {
+            foreach (TeamType team in map.TeamTypes)
+            {
+                yield return (() => team.Origin, n => team.Origin = (int)n);
+                foreach (TeamTypeMission order in team.Missions.Where(m => m.Mission.ArgType == TeamMissionArgType.Waypoint)) yield return (() => order.Argument, n => order.Argument = (int)n);
+            }
+            foreach (Trigger trigger in map.Triggers)
+            {
+                foreach (TriggerEvent e in new[] { trigger.Event1, trigger.Event2 }.Where(e => TriggerArgTypes.ForEvent(e.EventType) == TriggerArgType.Waypoint)) yield return (() => e.Data, n => e.Data = n);
+                foreach (TriggerAction a in new[] { trigger.Action1, trigger.Action2 }.Where(a => TriggerArgTypes.ForAction(a.ActionType) == TriggerArgType.Waypoint)) yield return (() => a.Data, n => a.Data = n);
+            }
+        }
+
+        /// <summary>Puts back, when called, who owns what, where the waypoints are and what the script does as they are now.</summary>
         public static Action Remember(Map map)
         {
             List<Action> restore = new List<Action>();
+            foreach (Waypoint waypoint in map.Waypoints)
+            {
+                int? cell = waypoint.Cell;
+                restore.Add(() => waypoint.Cell = cell);
+            }
+            foreach ((Func<long> get, Action<long> set) in WaypointUses(map))
+            {
+                long number = get();
+                restore.Add(() => set(number));
+            }
             foreach ((Func<HouseType> get, Action<HouseType> set) in Owners(map))
             {
                 HouseType owner = get();

@@ -265,7 +265,8 @@ would only tempt the native editor to slip. Not part of the plan.
   (`ModTileLands`), because `mapeditor.json` calls 42 of the shore tiles water where they are rock or beach. Not
   carried: TD's build levels, which TF's converter turns into a tech level for each type.
 - Turning a single-player mission into a co-op one can hand the player's forces, teams and triggers to
-  player 1 and that house's settings to every player (`CoopHandOver`), in one undo step.
+  player 1 and that house's settings to every player (`CoopHandOver`), in one undo step. Teams' route points
+  numbered as player starts get free numbers.
 - The editor asks GitHub for its newest release at the start and on **Check for updates** (`UpdateCheck`,
   `UpdateWindow`). It only names the version and opens the browser, and never installs. The release tag must be
   `v<version>` and the release not a pre-release, or nobody is told.
