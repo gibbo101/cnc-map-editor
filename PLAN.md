@@ -301,6 +301,10 @@ links to the newest release's files by name, so keep the names and don't mark a 
 theatre and the launcher draws its ground from that theatre's tileset, so it needs work in the game,
 perhaps a tileset holding several theatres' tiles under names of their own.
 
+**Held for OCC (Luke, 2026-12-30):** the lobby showing a co-op map's real seats, as OCC's own lobby replaces the
+launcher's. By TF's code, Start needs exactly the map's players and no AI, so the extra seats should only be
+looks. Not tried with three people: if they can't start a 3-player custom map, fix it in TF instead of waiting.
+
 ---
 
 ## Earlier (2026-12-22 — saves are faithful; objects from the CLI; house names)
