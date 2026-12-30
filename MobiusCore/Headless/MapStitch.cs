@@ -219,7 +219,7 @@ namespace MobiusEditor.Headless
             if (File.Exists(mapPath)) RequireRoom(open.Map.Metrics.Size, PlayableSize(mapPath), at);
             IGamePlugin source = LoadSource(session, open, mapPath);
             Move(open.Map, move);
-            notes = new MapCopy(source, open.Map, playersAreNod, at, true).Run().ToArray();
+            notes = new MapCopy(source, open, session.ModDirs, playersAreNod, at, true).Run().ToArray();
             if (!move.IsEmpty) notes = notes.Prepend(Describe(move)).ToArray();
             open.Dirty = true;
         }

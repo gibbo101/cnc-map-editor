@@ -137,6 +137,27 @@ namespace MobiusEditor.App.Tests
             Assert.False(House(window, "Multi5").Enabled);
         }
 
+        [AvaloniaTheory]
+        [InlineData(true, "Multi1")]
+        [InlineData(false, "Greece")]
+        public void ASinglePlayersThingsBecomePlayerOnesWhenWanted(bool handOver, string owner)
+        {
+            MainWindow window = Open();
+            window.Document.Map.BasicSection.Player = "Greece";
+            window.Document.Map.TeamTypes.Clear();
+            window.Document.Map.TeamTypes.Add(new MobiusEditor.Model.TeamType { Name = "help", House = House(window, "Greece").Type });
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(dialog.FindControl<StackPanel>("HandOverPanel").IsVisible);
+            Assert.Equal("Player 1 takes over what Greece has", dialog.FindControl<CheckBox>("HandOverCheck").Content);
+            dialog.FindControl<CheckBox>("CoopCheck").IsChecked = true;
+            dialog.FindControl<CheckBox>("HandOverCheck").IsChecked = handOver;
+            Click(dialog, "OkButton");
+            Assert.Equal(owner, window.Document.Map.TeamTypes.Single().House.Name);
+            dialog = window.OpenSettingsDialog();
+            Assert.False(dialog.FindControl<StackPanel>("HandOverPanel").IsVisible);
+        }
+
         [AvaloniaFact]
         public void CancelLeavesTheHousesAlone()
         {

@@ -17,10 +17,9 @@ then has a Co-op tab.
 
 - **A new map:** New…, then a theatre and a size.
 - **A Tiberian Dawn map:** Open… its `.ini`, with its `.bin` in the same folder, and the editor offers
-  to convert it. Ground, trees, Tiberium, walls, buildings, units, waypoints, houses and briefing
-  come across, in Tiberian Factions' own types for GDI and Nod. Triggers and team types don't,
-  because Red Alert's work differently. The editor lists what it left out, and your file stays as it
-  is. Maps of 128 × 128 cells work too. Some of Tiberian Factions' buildings fill a cell more than
+  to convert it. Ground, trees, Tiberium, walls, buildings, units, waypoints, houses, briefing, teams
+  and triggers come across, in Tiberian Factions' own types for GDI and Nod. The editor lists what it
+  left out, and your file stays as it is. Play a converted mission through before you share it. Maps of 128 × 128 cells work too. Some of Tiberian Factions' buildings fill a cell more than
   Tiberian Dawn's, so in a tight base one may be moved a cell or left out. Construction yards and
   superweapon buildings go in first. The list names what was left out and where it stood.
 - **Several maps in one (experimental):** see below.
@@ -65,6 +64,11 @@ What to know:
 
 In Settings…, on the Co-op tab, tick "Co-op mission", set the number of players and pick the side each
 one plays. The players are the houses Multi1, Multi2 and so on.
+
+**Making a single-player mission co-op:** the tab also offers to give player 1 what the single player has:
+units, buildings, teams, triggers, the win and the loss. Every player gets that house's credits, tech
+level, edge and allies. It is one undo step. Then share it out: change the owner of what the others
+should have, and for each of them add a trigger with "All Destroyed..." for their house and "Loser is...".
 
 - **Starts:** place waypoint 0 for player 1, waypoint 1 for player 2, and so on.
 - **Seats in the lobby:** the game counts every waypoint on the map as a seat, up to 8, so the lobby can

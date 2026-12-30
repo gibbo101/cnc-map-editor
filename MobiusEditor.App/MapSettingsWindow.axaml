@@ -107,6 +107,10 @@
               <TextBlock Text="Players" VerticalAlignment="Center" />
               <NumericUpDown Grid.Column="1" Name="SeatsNud" FormatString="0" Minimum="2" Maximum="8" />
             </Grid>
+            <StackPanel Name="HandOverPanel" Spacing="2">
+              <CheckBox Name="HandOverCheck" IsChecked="True" />
+              <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="Their units, buildings, teams and triggers become player 1's, and every player gets their credits, tech level, edge and allies. Then change the owner of what the other players should have, and give each of them a trigger that loses the mission when all they have is destroyed." />
+            </StackPanel>
             <TextBlock Text="Each player plays" FontWeight="Bold" />
             <StackPanel Name="SeatsPanel" Spacing="2" />
             <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="Player 1 is the house Multi1, player 2 is Multi2, and so on. Place one player start waypoint for each, and give the mission a trigger that wins it and one that loses it. The players' credits and tech level are under Houses." />

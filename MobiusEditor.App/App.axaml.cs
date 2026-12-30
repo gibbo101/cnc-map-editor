@@ -12,7 +12,7 @@ namespace MobiusEditor.App
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                desktop.MainWindow = new MainWindow(Program.Args);
+                desktop.MainWindow = new MainWindow(Program.Args, updates: new MobiusEditor.Shell.UpdateCheck(MainWindow.AppVersion));
             }
             base.OnFrameworkInitializationCompleted();
         }

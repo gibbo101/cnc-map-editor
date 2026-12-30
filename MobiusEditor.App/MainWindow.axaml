@@ -44,8 +44,17 @@
       <Separator Width="12" />
       <ToggleButton Name="EraserButton" Content="Eraser" IsEnabled="False" />
       <Separator Width="12" />
+      <Button Name="UpdatesButton" Content="Check for updates" />
+      <Separator Width="12" />
       <TextBlock Name="TitleLabel" VerticalAlignment="Center" Text="No map" FontWeight="Bold" />
     </WrapPanel>
+    <Border DockPanel.Dock="Top" Name="UpdateBar" IsVisible="False" Background="#302A78C8" Padding="8,4" Margin="6,0,6,4">
+      <WrapPanel ItemSpacing="8" LineSpacing="4">
+        <TextBlock Name="UpdateLabel" VerticalAlignment="Center" />
+        <Button Name="UpdateShowButton" Content="Show…" />
+        <Button Name="UpdateHideButton" Content="Not now" />
+      </WrapPanel>
+    </Border>
     <TextBlock DockPanel.Dock="Bottom" Name="StatusLabel" TextWrapping="Wrap" Margin="6,3" Text="Open a map to begin." />
     <Grid ColumnDefinitions="220,4,*,4,230">
     <DockPanel Grid.Column="0">

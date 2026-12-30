@@ -257,8 +257,18 @@ would only tempt the native editor to slip. Not part of the plan.
   (`GameAndModsWindow`, `EditorChoice`) and keeps the answer. Mods that define the same types can't
   be ticked together, and the newest is suggested, before a beta of the same version.
 - `TiberianDawnImport` turns a TD map into a RA one in the mod's theatre and types: Open… offers it,
-  `cncmap convert-td` does it from the shell. Triggers and team types aren't converted. All 107 of
-  EA's maps convert, and the ground matches TF's own converter but for 28 cells.
+  `cncmap convert-td` does it from the shell. All 107 of EA's maps convert, and the ground matches TF's own
+  converter but for 28 cells.
+- The conversion carries teams and triggers (`ScriptImport`), by the rules of TF's `td_sp_convert.py`.
+  `TiberianDawnMissionsTests` compares EA's 81 missions with TF's own conversions: teams, triggers, trigger
+  cells, waypoints and linked objects are the same. Hovercraft land at the shore in the mod's tile files
+  (`ModTileLands`), because `mapeditor.json` calls 42 of the shore tiles water where they are rock or beach. Not
+  carried: TD's build levels, which TF's converter turns into a tech level for each type.
+- Turning a single-player mission into a co-op one can hand the player's forces, teams and triggers to
+  player 1 and that house's settings to every player (`CoopHandOver`), in one undo step.
+- The editor asks GitHub for its newest release at the start and on **Check for updates** (`UpdateCheck`,
+  `UpdateWindow`). It only names the version and opens the browser, and never installs. The release tag must be
+  `v<version>` and the release not a pre-release, or nobody is told.
 - Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
   start, win or lose, and its `.json` lists one start per player.
 - Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open

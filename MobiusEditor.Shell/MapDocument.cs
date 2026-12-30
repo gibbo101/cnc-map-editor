@@ -857,7 +857,7 @@ namespace MobiusEditor.Shell
         /// <summary>Every settable [Basic] and house setting plus the briefing; houses are keyed by name.</summary>
         private Dictionary<string, object> SnapshotSettings()
         {
-            Dictionary<string, object> snapshot = new Dictionary<string, object> { ["Briefing"] = Map.BriefingSection.Briefing, ["Extra"] = Plugin.GetExtraIniText() };
+            Dictionary<string, object> snapshot = new Dictionary<string, object> { ["Briefing"] = Map.BriefingSection.Briefing, ["Extra"] = Plugin.GetExtraIniText(), ["Owners"] = CoopHandOver.Remember(Map) };
             foreach (PropertyInfo p in SettableProperties(Map.BasicSection)) snapshot["Basic." + p.Name] = p.GetValue(Map.BasicSection);
             foreach (House house in Map.Houses)
             {
@@ -873,6 +873,7 @@ namespace MobiusEditor.Shell
             {
                 foreach (PropertyInfo p in SettableProperties(house)) p.SetValue(house, snapshot["House." + house.Type.Name + "." + p.Name]);
             }
+            ((Action)snapshot["Owners"])();
             Map.BriefingSection.Briefing = (string)snapshot["Briefing"];
             if (Plugin.GetExtraIniText() != (string)snapshot["Extra"]) Plugin.SetExtraIniText((string)snapshot["Extra"], out _, out _);
         }

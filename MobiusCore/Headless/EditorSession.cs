@@ -13,7 +13,7 @@ namespace MobiusEditor.Headless
     /// mod folders (last wins, as the game resolves them). Loads maps into plugins that can be
     /// queried, rendered and saved.
     /// </summary>
-    public sealed class EditorSession
+    public sealed class EditorSession : IDisposable
     {
         public string GameDir { get; }
         public GameType GameType { get; }
@@ -102,12 +102,18 @@ namespace MobiusEditor.Headless
             return m.Success && int.TryParse(m.Groups[1].Value, out int format) ? format : 0;
         }
 
-        public TheaterType PeekTheater(string mapPath)
+        /// <summary>The game's theatres and those this session's mods add, whichever session was used last.</summary>
+        public TheaterType[] Theaters()
         {
             Globals.TheModManifests[manifestGame] = ModManifests;
+            return GameInfo.AllTheaters.ToArray();
+        }
+
+        public TheaterType PeekTheater(string mapPath)
+        {
             string text = File.ReadAllText(mapPath);
             System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(text, @"(?im)^\s*Theater\s*=\s*([A-Za-z]+)");
-            TheaterType[] theaters = GameInfo.AllTheaters.ToArray();
+            TheaterType[] theaters = Theaters();
             if (m.Success)
             {
                 TheaterType found = theaters.FirstOrDefault(t => string.Equals(t.Name, m.Groups[1].Value, StringComparison.OrdinalIgnoreCase));
@@ -184,8 +190,7 @@ namespace MobiusEditor.Headless
         public IGamePlugin New(string theaterName, out string[] errors, bool bigGrid = false)
         {
             if (bigGrid && BigGridMod == null) throw new InvalidOperationException("no loaded mod declares the 256 grid (a \"map\" section in its mapeditor.json)");
-            Globals.TheModManifests[manifestGame] = ModManifests;
-            TheaterType[] theaters = GameInfo.AllTheaters.ToArray();
+            TheaterType[] theaters = Theaters();
             TheaterType theater = theaters.FirstOrDefault(t => t.Name.Equals(theaterName ?? "", StringComparison.OrdinalIgnoreCase)) ?? theaters[0];
             PrepareTheater(theater);
             IGamePlugin plugin = GameInfo.CreatePlugin(false, true, bigGrid ? RedAlert.Constants.BigGridIniFormat : 0);
@@ -225,6 +230,14 @@ namespace MobiusEditor.Headless
             if (game == GameType) return;
             bool redAlert = game == GameType.RedAlert;
             throw new OtherGameMapException(Path.GetFileName(mapPath) + (redAlert ? " is a Red Alert map; start with --game-type RA to open it." : " is a Tiberian Dawn map; start with --game-type TD to open it."), game);
+        }
+
+        /// <summary>Lets go of the archives and of every picture drawn from them; the maps it opened can't be drawn after that.</summary>
+        public void Dispose()
+        {
+            foreach (TilesetManager manager in tilesets.Values) manager.Dispose();
+            tilesets.Clear();
+            Archives.Dispose();
         }
 
         /// <summary>Loads a map, pointing the archive and tileset managers at its theater first.</summary>

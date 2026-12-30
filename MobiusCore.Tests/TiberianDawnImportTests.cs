@@ -117,14 +117,15 @@ namespace MobiusCore.Tests
             string map = Fixture("notes", "[STRUCTURES]", "000=GoodGuy,NUKE,256,1300,0,None", "001=GoodGuy,NUKE,256,1301,0,None",
                 "[Triggers]", "win1=All Destr.,Win,0,BadGuy,None,0", "[TeamTypes]", "[OVERLAY]", "1310=WCRATE");
             TiberianDawnImport.Convert(EditorHost.Shared, map, false, out string[] notes);
-            Assert.Contains(notes, n => n.Contains("1 trigger(s) and 0 team type(s)"));
+            Assert.Contains(notes, n => n.Contains("Converted 1 trigger(s) and 0 team(s)"));
             Assert.Contains(notes, n => n.Contains("wcrate", StringComparison.OrdinalIgnoreCase));
         }
 
         [Fact]
         public void TheConvertedMapSavesAndLoadsAgainWhole()
         {
-            IGamePlugin plugin = TiberianDawnImport.Convert(EditorHost.Shared, Fixture("saved", "[SMUDGE]"), false, out _);
+            IGamePlugin plugin = TiberianDawnImport.Convert(EditorHost.Shared, Fixture("saved", "[SMUDGE]", "[TeamTypes]", "nod1=BadGuy,0,0,0,0,0,7,0,0,0,1,E1:2,1,Attack Units:20,0,0",
+                "[Triggers]", "wave=Player Enters,Create Team,0,GoodGuy,nod1,2", "[CellTriggers]", "1310=wave"), false, out _);
             Assert.Equal("TDTemperate", plugin.Map.Theater.Name);
             int templates = plugin.Map.Templates.Count(), trees = plugin.Map.Technos.OfType<Terrain>().Count(), buildings = plugin.Map.Buildings.OfType<Building>().Count();
             string path = TestPaths.Output("td-import.mpr");
@@ -132,6 +133,7 @@ namespace MobiusCore.Tests
             Map again = EditorHost.Shared.Load(path, out string[] errors).Map;
             Assert.Empty(errors);
             Assert.Equal((templates, trees, buildings), (again.Templates.Count(), again.Technos.OfType<Terrain>().Count(), again.Buildings.OfType<Building>().Count()));
+            Assert.Equal(("nod1", 2, "wave", "nod1", 1), (again.TeamTypes.Single().Name, (int)again.TeamTypes.Single().Classes.Single().Count, again.Triggers.Single().Name, again.Triggers.Single().Action1.Team, again.CellTriggers.Count()));
             // The lobby knows only the stock climates.
             Assert.Contains("\"Theater\":\"TEMPERATE\"", File.ReadAllText(Path.ChangeExtension(path, ".json")));
         }
@@ -139,11 +141,13 @@ namespace MobiusCore.Tests
         [Fact]
         public void WithoutAModThatHasTheTheatreItSaysWhatIsMissing()
         {
+            EditorSession withMod = EditorHost.Shared;
             try
             {
                 EditorSession plain = new EditorSession(TestPaths.GameDir, null);
                 string message = Assert.Throws<InvalidOperationException>(() => TiberianDawnImport.Convert(plain, TiberianDawnSessionTests.CommunityMap, false, out _)).Message;
                 Assert.Contains("No loaded mod adds Tiberian Dawn's", message);
+                Assert.Equal("TDTemperate", TiberianDawnImport.TargetTheater(withMod, "Temperate").Name);
             }
             finally { EditorHost.Shared.New("Temperate", out _); }
         }

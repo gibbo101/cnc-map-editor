@@ -668,6 +668,13 @@ namespace MobiusEditor.Model
             LandTypes = landTypes;
         }
 
+        /// <summary>The ground of each cell of a Red Alert tile file; null when it can't be read.</summary>
+        internal static LandType[] ReadLandTypes(byte[] fileData, out bool[] usage, out int width, out int height)
+        {
+            byte[][] data = ClassicSpriteLoader.GetRaTmpData(fileData, out _, out _, out byte[] landTypeInfo, out usage, out width, out height, false);
+            return data == null ? null : landTypeInfo.Select(val => val >= tileTypeFromFile.Length ? LandType.Clear : tileTypeFromFile[val]).ToArray();
+        }
+
         private bool InitFromClassicFileRa(TheaterType theater, out bool[,] usageMask, out LandType[] landTypes)
         {
             usageMask = null;
@@ -681,8 +688,8 @@ namespace MobiusEditor.Model
             {
                 return false;
             }
-            byte[][] data = ClassicSpriteLoader.GetRaTmpData(fileData, out _, out _, out byte[] landTypeInfo, out bool[] usage, out int width, out int height, false);
-            if (data == null)
+            landTypes = ReadLandTypes(fileData, out bool[] usage, out int width, out int height);
+            if (landTypes == null)
             {
                 return false;
             }
@@ -690,14 +697,7 @@ namespace MobiusEditor.Model
             this.IconHeight = Math.Max(1, height);
             this.IconWidth = Math.Max(1, width);
             this.NumIcons = this.IconWidth * this.IconHeight;
-            landTypes = new LandType[NumIcons];
-            int max = Math.Min(IconWidth * IconHeight, landTypeInfo.Length);
-            for (int icon = 0; icon < max; ++icon)
-            {
-                byte val = landTypeInfo[icon];
-                LandType land = val > tileTypeFromFile.Length ? LandType.Clear : tileTypeFromFile[landTypeInfo[icon]];
-                landTypes[icon] = land;
-            }
+            int max = landTypes.Length;
             usageMask = new bool[IconHeight, IconWidth];
             if (NumIcons > 1)
             {

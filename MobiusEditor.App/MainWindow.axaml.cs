@@ -40,9 +40,12 @@ namespace MobiusEditor.App
         private readonly string settingsFile;
         private EditorChoice choice;
 
-        /// <summary>The settings file keeps the choice of game and mods between runs.</summary>
-        public MainWindow(string[] args, string settingsFile = null)
+        private readonly UpdateCheck updates;
+
+        /// <summary>The settings file keeps the choice of game and mods between runs. Only a window given an update check asks for updates by itself.</summary>
+        public MainWindow(string[] args, string settingsFile = null, UpdateCheck updates = null)
         {
+            this.updates = updates ?? new UpdateCheck(AppVersion);
             this.settingsFile = settingsFile ?? EditorChoice.DefaultFile;
             InitializeComponent();
             Title = AppName;
@@ -90,11 +93,34 @@ namespace MobiusEditor.App
             MapPanel.PointerWheelChanged += OnWheel;
             MapPanel.PointerExited += (s, e) => GhostBorder.IsVisible = false;
             Scroller.ScrollChanged += (s, e) => { if (viewportMode && document != null && document.IsOpen) PresentViewportIfMoved(); };
+            UpdatesButton.Click += (s, e) => OpenUpdatesDialog();
+            UpdateShowButton.Click += (s, e) => { UpdateBar.IsVisible = false; OpenUpdatesDialog(); };
+            UpdateHideButton.Click += (s, e) => UpdateBar.IsVisible = false;
             Opened += (s, e) => StartSession(args);
+            if (updates != null) Opened += async (s, e) => await MentionUpdateAsync();
         }
 
+        public static Version AppVersion { get; } = typeof(MainWindow).Assembly.GetName().Version;
+
         /// <summary>The editor's name and version.</summary>
-        public static string AppName { get; } = "C&C Map Editor " + typeof(MainWindow).Assembly.GetName().Version.ToString(3);
+        public static string AppName { get; } = "C&C Map Editor " + AppVersion.ToString(3);
+
+        /// <summary>Opens the update dialog; returned for the headless tests.</summary>
+        public UpdateWindow OpenUpdatesDialog()
+        {
+            UpdateWindow dialog = new UpdateWindow(updates);
+            dialog.ShowDialog(this);
+            return dialog;
+        }
+
+        /// <summary>Shows a line when a newer version is out, and nothing when there is none or no answer.</summary>
+        private async System.Threading.Tasks.Task MentionUpdateAsync()
+        {
+            if (!updates.CheckAtStart) return;
+            Version latest = await updates.LatestAsync();
+            UpdateLabel.Text = $"Version {latest} of the editor is out.";
+            UpdateBar.IsVisible = latest > updates.Current;
+        }
 
         /// <summary>
         /// Starts on the command line's choice of game and mods, else on the kept one, else asks for it.
@@ -127,7 +153,7 @@ namespace MobiusEditor.App
             ModsButton.IsEnabled = NewButton.IsEnabled = OpenButton.IsEnabled = false;
             try
             {
-                CloseMap();
+                Release();
                 session = await System.Threading.Tasks.Task.Run(() => new EditorSession(start.GameDir, start.GameType, start.Mods));
                 choice = start;
                 document = new MapDocument(session);
@@ -194,6 +220,22 @@ namespace MobiusEditor.App
         }
 
         private bool closing;
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+            Release();
+        }
+
+        /// <summary>Lets go of the map and of the game data it was drawn with.</summary>
+        public void Release()
+        {
+            CloseMap();
+            session?.Dispose();
+            session = null;
+            frameBitmap?.Dispose();
+            frameBitmap = null;
+        }
+
         protected override async void OnClosing(WindowClosingEventArgs e)
         {
             base.OnClosing(e);

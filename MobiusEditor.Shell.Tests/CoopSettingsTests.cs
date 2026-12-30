@@ -71,6 +71,58 @@ namespace MobiusEditor.Shell.Tests
             }
         }
 
+        private static void AssertPlayedBy(MapDocument doc, string house)
+        {
+            HouseType player = doc.Map.HouseTypes.First(h => h.Equals(house));
+            string[] owners = doc.Map.Technos.OfType<Unit>().Select(u => u.Occupier.House.Name).Distinct().OrderBy(n => n).ToArray();
+            Assert.Equal(new[] { "BadGuy", house }.OrderBy(n => n), owners);
+            Assert.Contains(doc.Map.Technos.OfType<InfantryGroup>().SelectMany(g => g.Occupier.Infantry), i => i?.House == player);
+            Trigger win = doc.Map.Triggers.Single(t => t.Name == "WIN"), lose = doc.Map.Triggers.Single(t => t.Name == "LOSE");
+            Assert.Equal(("BadGuy", 9L, (long)player.ID), (win.House, win.Event1.Data, win.Action1.Data));
+            Assert.Equal((house, (long)player.ID, (long)player.ID), (lose.House, lose.Event1.Data, lose.Action1.Data));
+            Assert.Equal(player.ID, doc.Map.Triggers.Single(t => t.Name == "dely").Event1.Data);
+        }
+
+        [Fact]
+        public void TheFirstPlayerTakesOverASinglePlayerMissionInOneStep()
+        {
+            using (MapDocument doc = new MapDocument(EditorHost.Shared))
+            {
+                doc.Open(Path.Combine(TestPaths.ModDir, "CCDATA", "TFTG403.INI"));
+                CoopSettings coop = CoopSettings.Read((ICoopMap)doc.Plugin);
+                Assert.Equal(("GoodGuy", "GDI", "GDI"), (coop.HandOver.Name, coop.SeatSides[0], coop.SeatSides[1]));
+                AssertPlayedBy(doc, "GoodGuy");
+                coop.IsCoop = true;
+                doc.EditMapSettings(() => coop.Apply((ICoopMap)doc.Plugin));
+                AssertPlayedBy(doc, "Multi1");
+                Assert.All(new[] { "Multi1", "Multi2" }, name =>
+                {
+                    MobiusEditor.RedAlert.House seat = doc.Map.Houses.OfType<MobiusEditor.RedAlert.House>().First(h => h.Type.Equals(name));
+                    Assert.Equal((true, 40, 3, "South"), (seat.Enabled, seat.Credits, seat.TechLevel, seat.Edge));
+                    Assert.Contains(doc.Map.HouseTypes.First(h => h.Equals("Neutral")).ID, seat.Allies);
+                });
+                Assert.Null(CoopSettings.Read((ICoopMap)doc.Plugin).HandOver);
+                doc.Undo();
+                AssertPlayedBy(doc, "GoodGuy");
+                doc.Redo();
+                AssertPlayedBy(doc, "Multi1");
+            }
+        }
+
+        [Fact]
+        public void TheSinglePlayersForcesCanStayWhereTheyAre()
+        {
+            using (MapDocument doc = new MapDocument(EditorHost.Shared))
+            {
+                doc.Open(Path.Combine(TestPaths.ModDir, "CCDATA", "TFTG403.INI"));
+                CoopSettings coop = CoopSettings.Read((ICoopMap)doc.Plugin);
+                coop.IsCoop = true;
+                coop.HandOver = null;
+                doc.EditMapSettings(() => coop.Apply((ICoopMap)doc.Plugin));
+                AssertPlayedBy(doc, "GoodGuy");
+            }
+        }
+
         [Fact]
         public void TurningItOffLeavesTheHousesAlone()
         {

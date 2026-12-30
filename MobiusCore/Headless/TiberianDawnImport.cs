@@ -15,7 +15,7 @@ namespace MobiusEditor.Headless
 
     /// <summary>
     /// Makes a Red Alert map from a Tiberian Dawn one for a mod that ports Tiberian Dawn's theatres and types: ground,
-    /// objects, houses, waypoints and briefing. Triggers and team types stay behind, counted in the notes.
+    /// objects, houses, waypoints, briefing, teams and triggers. The notes name what was left out.
     /// </summary>
     public static class TiberianDawnImport
     {
@@ -24,22 +24,26 @@ namespace MobiusEditor.Headless
 
         /// <summary>The theatre a loaded mod adds for a Tiberian Dawn theatre, or null when none does.</summary>
         public static TheaterType TargetTheater(EditorSession redAlert, string tdTheater) =>
-            new[] { "TD" + tdTheater, tdTheater }.Select(name => redAlert.GameInfo.AllTheaters.FirstOrDefault(t => t.IsModTheater && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            new[] { "TD" + tdTheater, tdTheater }.Select(name => redAlert.Theaters().FirstOrDefault(t => t.IsModTheater && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 .FirstOrDefault(t => t != null && redAlert.ModManifests.Any(m => m.Theaters.Any(mt => mt.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase))));
 
         /// <summary>
         /// Converts a Tiberian Dawn map; the players' multiplayer houses get <paramref name="playersAreNod"/>'s buildings.
         /// Its playable area starts at <paramref name="at"/>, or sits in the middle with the ground around it when that is null.
         /// </summary>
-        public static IGamePlugin Convert(EditorSession redAlert, string mapPath, bool playersAreNod, out string[] notes, Point? at = null)
+        public static IGamePlugin Convert(EditorSession redAlert, string mapPath, bool playersAreNod, out string[] notes, Point? at = null) =>
+            Convert(redAlert, new EditorSession(redAlert.GameDir, GameType.TiberianDawn, null), mapPath, playersAreNod, out notes, at);
+
+        /// <summary>The same with a Tiberian Dawn session that is already open, for converting several maps.</summary>
+        public static IGamePlugin Convert(EditorSession redAlert, EditorSession tiberianDawn, string mapPath, bool playersAreNod, out string[] notes, Point? at = null)
         {
-            EditorSession tiberianDawn = new EditorSession(redAlert.GameDir, GameType.TiberianDawn, null);
             TheaterType theater = RequireTheater(redAlert, tiberianDawn, mapPath);
             if (at is Point corner) MapStitch.RequireRoom(redAlert.GameInfo.MapSize, MapStitch.PlayableSize(mapPath), corner);
             using (IGamePlugin source = tiberianDawn.Load(mapPath, out _))
             {
+                MissionFixes.Apply(mapPath, source.Map);
                 IGamePlugin target = redAlert.New(theater.Name, out _);
-                notes = new MapCopy(source, target.Map, playersAreNod, at, false).Run().ToArray();
+                notes = new MapCopy(source, target, redAlert.ModDirs, playersAreNod, at, false).Run().ToArray();
                 target.Dirty = true;
                 return target;
             }

@@ -10,7 +10,8 @@ namespace MobiusEditor.Headless
 {
     /// <summary>
     /// Copies one map's ground, objects and waypoints into a Red Alert map: a Tiberian Dawn map's in the types a mod ports
-    /// them as, a Red Alert map's as they are. Triggers and team types stay behind, counted in the notes.
+    /// them as, a Red Alert map's as they are. A Tiberian Dawn map that becomes a new one brings its triggers and teams;
+    /// an added map's stay behind, counted in the notes.
     /// </summary>
     internal sealed class MapCopy
     {
@@ -33,7 +34,8 @@ namespace MobiusEditor.Headless
         /// <summary>Buildings that missions turn on: a tight base gives up another one first.</summary>
         private static readonly HashSet<string> PlacedFirst = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "fact", "eye", "tmpl" };
 
-        private readonly IGamePlugin source;
+        private readonly IGamePlugin source, target;
+        private readonly IEnumerable<string> modDirs;
         private readonly Map from, ra;
         private readonly bool sameGame, playersAreNod, adding;
         private readonly Rectangle area;
@@ -42,16 +44,20 @@ namespace MobiusEditor.Headless
         private readonly SortedSet<string> otherOrders = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> renumbered = new List<string>(), moved = new List<string>();
         private int outside, replaced;
+        /// <summary>The converted triggers and teams; null where they stay behind.</summary>
+        private ScriptImport script;
 
         /// <summary>
         /// Copies into a new map, or adds to one that has content. With a corner only the playable area is copied, its first
         /// cell to that corner; without one everything is, to the middle.
         /// </summary>
-        public MapCopy(IGamePlugin source, Map target, bool playersAreNod, Point? corner, bool adding)
+        public MapCopy(IGamePlugin source, IGamePlugin target, IEnumerable<string> modDirs, bool playersAreNod, Point? corner, bool adding)
         {
             this.source = source;
             from = source.Map;
-            ra = target;
+            this.target = target;
+            this.modDirs = modDirs;
+            ra = target.Map;
             sameGame = source.GameInfo.GameType == GameType.RedAlert;
             this.playersAreNod = playersAreNod;
             this.adding = adding;
@@ -82,6 +88,7 @@ namespace MobiusEditor.Headless
             }
             else Settings();
             Ground();
+            if (!sameGame && !adding) ConvertScript();
             int planned = adding ? ObjectEdit.RebuildBaseSize(ra) : 0;
             // Another house's rebuild list has no place in a map that has one house rebuilding.
             bool sameBase = !adding || RebuildingHouse(from.BasicSection.Player).Equals(ra.BasicSection.BasePlayer, StringComparison.OrdinalIgnoreCase);
@@ -102,14 +109,27 @@ namespace MobiusEditor.Headless
             if (outside > 0) notes.Add($"{outside} object(s) and waypoint(s) outside its playable area were left out.");
             if (left.Count > 0) notes.Add("Left out: " + string.Join(", ", left.Select(l => l.Value == 1 ? l.Key : l.Key + " ×" + l.Value)) + ".");
             if (otherOrders.Count > 0) notes.Add("Red Alert has no order " + string.Join(", ", otherOrders) + "; those units have their usual order.");
-            if (from.Triggers.Count + from.TeamTypes.Count > 0)
+            if (script != null) notes.AddRange(script.Notes());
+            else if (from.Triggers.Count + from.TeamTypes.Count > 0)
             {
-                notes.Add(sameGame ? $"Not copied: {from.Triggers.Count} trigger(s) and {from.TeamTypes.Count} team type(s). Set them up again here."
-                    : $"Not converted: {from.Triggers.Count} trigger(s) and {from.TeamTypes.Count} team type(s). Red Alert's work differently, so set them up again here.");
+                notes.Add($"Not copied: {from.Triggers.Count} trigger(s) and {from.TeamTypes.Count} team type(s) of the added map. Set them up again here.");
             }
+            if (script != null && source.Map.BasicSection is TiberianDawn.BasicSection { BuildLevel: < 98 } td) notes.Add($"Tiberian Dawn let the player build up to level {td.BuildLevel}. Set how far the players can build with the tech levels under Houses.");
             if (from.UnknownEntries.Count > 0) notes.Add($"{from.UnknownEntries.Count} entry(ies) the map holds but doesn't show were left out.");
             if (sameGame && !string.IsNullOrWhiteSpace(source.GetExtraIniText())) notes.Add("The rules only that map uses were left out.");
             return notes;
+        }
+
+        private void ConvertScript()
+        {
+            HouseType player = House(ra.BasicSection.Player), opponent = House(RebuildingHouse(ra.BasicSection.Player));
+            if (player.Name.StartsWith("Multi", StringComparison.OrdinalIgnoreCase)) opponent = House(playersAreNod ? "GoodGuy" : "BadGuy");
+            using (ModTileLands lands = new ModTileLands(modDirs, ra.Theater))
+            {
+                script = new ScriptImport(from, ra, player, opponent, To, (name, house) => Match(ra.AllTeamTechnoTypes, name, house),
+                    (name, house) => Match(ra.BuildingTypes, name, house), lands.Of);
+                script.Run();
+            }
         }
 
         private void Settings()
@@ -258,8 +278,11 @@ namespace MobiusEditor.Headless
             to.Direction = Facing(ra.BuildingDirectionTypes, placed.Direction);
             if (placed.BasePriority >= 0 && sameBase) to.BasePriority = planned + placed.BasePriority;
             to.IsPrebuilt = placed.IsPrebuilt;
+            to.Trigger = script?.Kept(placed.Trigger) ?? to.Trigger;
+            if (script?.WinsWhenCaptured(placed.Trigger) == true) (target as ICoopMap)?.SetExtraValue(type.Name.ToUpperInvariant(), "Capturable", "true");
+            // The computer sells failing buildings in Tiberian Dawn whatever the map says.
+            to.Sellable = placed.Sellable || !sameGame;
             if (!sameGame) return;
-            to.Sellable = placed.Sellable;
             to.Rebuild = placed.Rebuild;
         }
 
@@ -310,6 +333,7 @@ namespace MobiusEditor.Headless
             to.Strength = placed.Strength;
             to.Direction = Facing(ra.UnitDirectionTypes, placed.Direction);
             to.Mission = Order(placed.Mission, to.Mission);
+            to.Trigger = script?.Kept(placed.Trigger) ?? to.Trigger;
         }
 
         private void PlaceInfantry(Point p, InfantryGroup group)
@@ -326,6 +350,7 @@ namespace MobiusEditor.Headless
                 to.Strength = placed.Strength;
                 to.Direction = Facing(ra.UnitDirectionTypes, placed.Direction);
                 to.Mission = Order(placed.Mission, to.Mission);
+                to.Trigger = script?.Kept(placed.Trigger) ?? to.Trigger;
             }
         }
 

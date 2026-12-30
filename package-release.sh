@@ -35,5 +35,5 @@ build linux-x64
 chmod +x "$BUILT/cnc-map-editor/cncmap-editor" "$BUILT/cnc-map-editor/cncmap"
 tar -C "$BUILT" -czf "$OUT/cnc-map-editor-linux-x64.tar.gz" cnc-map-editor
 
-find "$OUT" -mindepth 1 -path "$OUT/build.*" -delete
+gio trash "$OUT"/build.*
 ls -lh "$OUT"

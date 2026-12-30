@@ -14,6 +14,19 @@ namespace MobiusEditor.App.Tests
     /// </summary>
     internal static class Pump
     {
+        private static MainWindow open;
+
+        /// <summary>Lets go of the map of the test before, as each window holds one drawn whole.</summary>
+        private static void OnlyThis(MainWindow window)
+        {
+            if (open != null && open != window)
+            {
+                open.Release();
+                open.Hide();
+            }
+            open = window;
+        }
+
         /// <summary>Scrolls the cell into view, then gives its centre in window coordinates.</summary>
         public static Avalonia.Point CellCenter(MainWindow window, int cellX, int cellY)
         {
@@ -39,6 +52,7 @@ namespace MobiusEditor.App.Tests
 
         public static void UntilMapReady(MainWindow window)
         {
+            OnlyThis(window);
             Image image = window.FindControl<Image>("MapImage");
             Stopwatch sw = Stopwatch.StartNew();
             while (sw.ElapsedMilliseconds < 120000)
@@ -66,6 +80,7 @@ namespace MobiusEditor.App.Tests
 
         public static void UntilSessionReady(MainWindow window)
         {
+            OnlyThis(window);
             Stopwatch sw = Stopwatch.StartNew();
             while (window.Document == null && sw.ElapsedMilliseconds < 120000)
             {

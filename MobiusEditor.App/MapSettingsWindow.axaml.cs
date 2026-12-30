@@ -193,6 +193,8 @@ namespace MobiusEditor.App
             CoopCheck.IsChecked = CoopPanel.IsEnabled = coop.IsCoop;
             CoopCheck.IsCheckedChanged += (s, e) => CoopPanel.IsEnabled = CoopCheck.IsChecked == true;
             SeatsNud.Value = coop.Seats;
+            HandOverPanel.IsVisible = coop.HandOver != null;
+            HandOverCheck.Content = $"Player 1 takes over what {coop.HandOver?.Name} has";
             for (int i = 0; i < CoopSettings.MaxSeats; i++)
             {
                 string side = coop.SeatSides[i];
@@ -215,6 +217,7 @@ namespace MobiusEditor.App
         {
             bool changed = coop.IsCoop != (CoopCheck.IsChecked == true) || coop.Seats != (int)(SeatsNud.Value ?? coop.Seats);
             coop.IsCoop = CoopCheck.IsChecked == true;
+            if (HandOverCheck.IsChecked != true) coop.HandOver = null;
             coop.Seats = (int)(SeatsNud.Value ?? coop.Seats);
             for (int i = 0; i < CoopSettings.MaxSeats; i++)
             {

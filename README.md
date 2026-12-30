@@ -12,7 +12,8 @@ understands mods: vanilla, Tiberian Factions, or any mod that ships an editor ma
 
 Unpack it anywhere and run `cncmap-editor`. You need the Command & Conquer Remastered Collection from Steam and
 nothing else. The [manual](https://gibbo101.github.io/cnc-map-editor-manual/) shows how to make a map, and the
-[releases page](https://github.com/gibbo101/cnc-map-editor/releases) lists what changed.
+[releases page](https://github.com/gibbo101/cnc-map-editor/releases) lists what changed. The editor says when a newer version is out;
+to update, delete its folder and unpack the new download. Your maps are safe unless you saved them inside that folder.
 
 ## Where it comes from
 
@@ -117,7 +118,7 @@ dotnet run --project MobiusEditor.App -- [map] [--game <dir>] [--mod <dir>]...
 Started without options, it asks for the game folder and the mods and keeps the answer; "Game and
 mods…" changes it. Options are used as given and not kept.
 
-Opening a Tiberian Dawn map while editing Red Alert offers to convert it. Settings… has a tab for
+Opening a Tiberian Dawn map while editing Red Alert offers to convert it, teams and triggers included. Settings… has a tab for
 co-op missions and one for rules only the map uses: see [Making a co-op mission](docs/co-op-missions.md).
 "Add map…" (experimental) puts another map of the same theatre, Red Alert's or Tiberian Dawn's, into the open one.
 Save (Ctrl+S) writes over the open map; the first save of a session keeps the old file as `.bak`.
@@ -142,4 +143,5 @@ Factions mod is loaded automatically (`--no-mod` opts out).
 
 `./package-release.sh` builds the Windows zip and the Linux tar.gz into `publish/release/`, both
 self-contained and both from the version in `Directory.Build.props`. It uploads nothing: publish them as a
-GitHub release tagged `v<version>`, with these file names, because the download links above use them.
+GitHub release tagged `v<version>`, with these file names, because the download links above
+and the editor's own update check use them.
