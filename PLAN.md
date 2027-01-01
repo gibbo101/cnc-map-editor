@@ -273,6 +273,13 @@ would only tempt the native editor to slip. Not part of the plan.
 - The Eraser removes the top thing under the pointer whichever tab is open (`MapDocument.EraseTopAt`). It leaves the
   ground unless a ground brush is chosen, and cell triggers and waypoints unless their tab is open. Delete removes the
   selected object, and a Type box turns a soldier or unit into another of its kind.
+- Settings… > Houses can give all a house has to another (`HouseChange`): objects, teams, triggers and the numbers in
+  them that name it, kept entries, and its part as the player or base player, in one undo step. Its settings and
+  alliances go along when ticked, which is the default for a house with nothing on the map. Two houses can swap.
+  Handing a mission to co-op players uses the same code.
+- TD's campaign AI earns 708 credits for each bail where a player earns 25, by a slip in EA's sum that the Remaster
+  kept (`DriveClass::Offload_Tiberium_Bail`). TF pays both alike (`TF_Bank_Bail`), and no rule or trigger can
+  change that for one house. A map can only give the AI more starting Credits.
 - Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
   start, win or lose, and its `.json` lists one start per player.
 - Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open

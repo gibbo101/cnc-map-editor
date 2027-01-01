@@ -50,6 +50,50 @@ namespace MobiusEditor.App.Tests
         }
 
         [AvaloniaFact]
+        public void AHouseGivesAllItHasToAnotherInOneUndoStep()
+        {
+            MainWindow window = Open();
+            MobiusEditor.Model.Map map = window.Document.Map;
+            MobiusEditor.Model.HouseType spain = House(window, "Spain").Type, turkey = House(window, "Turkey").Type, france = House(window, "France").Type;
+            window.Document.PlacementHouse = spain;
+            Assert.NotNull(window.Document.PlaceUnit(new System.Drawing.Point(15, 15), window.Document.AvailableUnits().First(t => t.IsGroundUnit)));
+            window.Document.PlacementHouse = france;
+            Assert.NotNull(window.Document.PlaceUnit(new System.Drawing.Point(17, 15), window.Document.AvailableUnits().First(t => t.IsGroundUnit)));
+            MobiusEditor.Shell.HouseContents had = MobiusEditor.Shell.HouseContents.Of(map, spain);
+            Assert.True(MobiusEditor.Shell.HouseContents.Of(map, turkey).IsEmpty);
+
+            MapSettingsWindow dialog = window.OpenSettingsDialog();
+            ComboBox house = dialog.FindControl<ComboBox>("HouseCombo"), give = dialog.FindControl<ComboBox>("GiveCombo");
+            CheckBox settings = dialog.FindControl<CheckBox>("GiveSettingsCheck");
+            void Pick(ComboBox combo, string name)
+            {
+                combo.SelectedItem = combo.Items.Cast<string>().Single(i => i == name || i.EndsWith("(" + name + ")"));
+                Dispatcher.UIThread.RunJobs();
+            }
+            Pick(house, "Spain");
+            Assert.Equal("On the map it has: " + had + ".", dialog.FindControl<TextBlock>("HasLabel").Text);
+            Assert.Equal(("Nobody", false), (give.SelectedItem, settings.IsEnabled));
+            // The settings go along by default only to a house with nothing of its own.
+            Pick(give, "France");
+            Assert.False(settings.IsChecked);
+            Pick(give, "Turkey");
+            Assert.True(settings.IsChecked);
+            dialog.FindControl<NumericUpDown>("CreditsNud").Value = 4321;
+            Pick(house, "France");
+            Assert.Equal("Nobody", give.SelectedItem);
+            Pick(house, "Spain");
+            Assert.Equal((turkey.Label, true), (give.SelectedItem, settings.IsChecked == true));
+            Click(dialog, "OkButton");
+
+            Assert.Equal(had, MobiusEditor.Shell.HouseContents.Of(map, turkey));
+            Assert.True(MobiusEditor.Shell.HouseContents.Of(map, spain).IsEmpty);
+            Assert.Equal(4321, House(window, "Turkey").Credits);
+            window.Document.Undo();
+            Assert.Equal(had, MobiusEditor.Shell.HouseContents.Of(map, spain));
+            Assert.NotEqual(4321, House(window, "Turkey").Credits);
+        }
+
+        [AvaloniaFact]
         public void HouseThemeMovieAndFlagEditsCommitAsOneUndoStep()
         {
             MainWindow window = Open();

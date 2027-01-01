@@ -105,6 +105,14 @@ namespace MobiusEditor.App
             {
                 AlliesPanel.Children.Add(new CheckBox { Content = ally.Label, Tag = ally.ID });
             }
+            receivers = new HousePicker(map.Houses.Select(h => h.Type), withNone: true);
+            GiveCombo.ItemsSource = new[] { "Nobody" }.Concat(receivers.Labels.Skip(1)).ToList();
+            GiveCombo.SelectionChanged += (s, e) =>
+            {
+                HouseType to = receivers.At(GiveCombo.SelectedIndex);
+                GiveSettingsCheck.IsEnabled = to != null;
+                if (!showingHouse) GiveSettingsCheck.IsChecked = to != null && HouseContents.Of(map, to).IsEmpty;
+            };
             HousePicker houses = new HousePicker(map.Houses.Select(h => h.Type));
             HouseCombo.ItemsSource = houses.Labels;
             HouseCombo.SelectionChanged += (s, e) => ShowHouse(houses.NameAt(HouseCombo.SelectedIndex));
@@ -175,12 +183,19 @@ namespace MobiusEditor.App
                         }
                     }
                     if (coop != null && StoreCoop()) coop.Apply((ICoopMap)document.Plugin);
+                    HouseChange change = new HouseChange();
+                    foreach ((HouseType from, (HouseType to, bool settings)) in gifts) change.Give(from, to, settings);
+                    if (gifts.Count > 0) change.Apply(document.Plugin);
                 });
                 Close();
             };
             CancelButton.Click += (s, e) => Close();
         }
 
+        /// <summary>The houses that give all they have away, and to whom.</summary>
+        private readonly Dictionary<HouseType, (HouseType To, bool Settings)> gifts = new Dictionary<HouseType, (HouseType, bool)>();
+        private HousePicker receivers;
+        private bool showingHouse;
         private CoopSettings coop;
         private string rulesAsOpened, rulesWarnedAbout;
         private static readonly string[] SideLabels = CoopSettings.Sides.Select(side => side ?? "The player's choice").ToArray();
@@ -267,6 +282,13 @@ namespace MobiusEditor.App
             EdgeCombo.SelectedItem = Globals.MapEdges.FirstOrDefault(e => e.Equals(v.Edge, StringComparison.OrdinalIgnoreCase));
             PlayerControlCheck.IsChecked = v.PlayerControl;
             foreach (CheckBox ally in AlliesPanel.Children.OfType<CheckBox>()) ally.IsChecked = v.Allies.Contains((int)ally.Tag);
+            HouseType house = document.Map.HouseTypes.First(h => h.Equals(name));
+            bool gives = gifts.TryGetValue(house, out (HouseType To, bool Settings) gift);
+            showingHouse = true;
+            HasLabel.Text = "On the map it has: " + HouseContents.Of(document.Map, house) + ".";
+            GiveCombo.SelectedIndex = gives ? receivers.IndexOf(gift.To.Name) : 0;
+            GiveSettingsCheck.IsChecked = gives && gift.Settings;
+            showingHouse = false;
             StoreShownHouse();
             houseValuesAsShown.TryAdd(name, v with { });
         }
@@ -286,6 +308,9 @@ namespace MobiusEditor.App
             AlliesMask allies = new AlliesMask(0);
             foreach (CheckBox ally in AlliesPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked == true)) allies.Set((int)ally.Tag);
             v.Allies = allies;
+            HouseType house = document.Map.HouseTypes.First(h => h.Equals(shownHouse)), to = receivers.At(GiveCombo.SelectedIndex);
+            if (to != null && to != house) gifts[house] = (to, GiveSettingsCheck.IsChecked == true);
+            else gifts.Remove(house);
         }
     }
 }

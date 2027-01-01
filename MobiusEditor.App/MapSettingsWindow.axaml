@@ -73,6 +73,12 @@
           <ComboBox DockPanel.Dock="Top" Name="HouseCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
           <ScrollViewer>
             <StackPanel Spacing="2">
+              <TextBlock Name="HasLabel" TextWrapping="Wrap" Margin="0,2" />
+              <Grid ColumnDefinitions="150,*">
+                <TextBlock Text="Give it all to" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" Name="GiveCombo" HorizontalAlignment="Stretch" Margin="0,2" />
+              </Grid>
+              <CheckBox Name="GiveSettingsCheck" Content="And the settings and allies below" IsEnabled="False" />
               <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Credits" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Row="0" Grid.Column="1" Name="CreditsNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />

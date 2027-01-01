@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace MobiusEditor.Model
@@ -67,6 +68,15 @@ namespace MobiusEditor.Model
             if (token < 0 || token >= tokens.Length || !tokens[token].Trim().Equals(from, StringComparison.OrdinalIgnoreCase)) return this;
             if (token == 0 && Trigger.IsEmpty(to)) return null;
             tokens[token] = to;
+            return new UnknownEntry(Section, Key, String.Join(",", tokens), Reason, IsKnownContent, ModSource);
+        }
+
+        /// <summary>The entry with its object's owner changed as the names map; itself when that owner isn't among them.</summary>
+        public UnknownEntry WithOwnerChanged(IReadOnlyDictionary<string, string> owners)
+        {
+            string[] tokens = Value.Split(',');
+            if (TriggerToken(Section) < 5 || !owners.TryGetValue(tokens[0].Trim(), out string owner)) return this;
+            tokens[0] = owner;
             return new UnknownEntry(Section, Key, String.Join(",", tokens), Reason, IsKnownContent, ModSource);
         }
 

@@ -19,7 +19,7 @@ namespace MobiusEditor.Shell
         {
             HouseType player = map.HouseTypes.FirstOrDefault(h => h.Equals(map.BasicSection.Player));
             if (player == null || player.Name.StartsWith("Multi", StringComparison.OrdinalIgnoreCase)) return null;
-            return Owners(map).Any(o => o.Get() == player) || map.TeamTypes.Any(t => t.House == player) ? player : null;
+            return HouseChange.Owners(map).Any(o => o.House == player) || map.TeamTypes.Any(t => t.House == player) ? player : null;
         }
 
         public static void Run(Map map, HouseType player, HouseType[] seats)
@@ -43,14 +43,7 @@ namespace MobiusEditor.Shell
                 to.MaxVessel = from.MaxVessel;
                 to.TechLevel = from.TechLevel;
             }
-            foreach ((Func<HouseType> get, Action<HouseType> set) in Owners(map).Where(o => o.Get() == player)) set(seats[0]);
-            foreach (TeamType team in map.TeamTypes.Where(t => t.House == player)) team.House = seats[0];
-            foreach (Trigger trigger in map.Triggers)
-            {
-                if (player.Equals(trigger.House)) trigger.House = seats[0].Name;
-                foreach (TriggerEvent e in new[] { trigger.Event1, trigger.Event2 }.Where(e => TriggerArgTypes.ForEvent(e.EventType) == TriggerArgType.HouseType && (e.Data & 0xFF) == player.ID)) e.Data = seats[0].ID;
-                foreach (TriggerAction a in new[] { trigger.Action1, trigger.Action2 }.Where(a => TriggerArgTypes.ForAction(a.ActionType) == TriggerArgType.HouseType && (a.Data & 0xFF) == player.ID)) a.Data = seats[0].ID;
-            }
+            HouseChange.Move(map, new Dictionary<HouseType, HouseType> { [player] = seats[0] });
         }
 
         /// <summary>
@@ -94,43 +87,15 @@ namespace MobiusEditor.Shell
         /// <summary>Puts back, when called, who owns what, where the waypoints are and what the script does as they are now.</summary>
         public static Action Remember(Map map)
         {
-            List<Action> restore = new List<Action>();
-            foreach (Waypoint waypoint in map.Waypoints)
+            int?[] cells = map.Waypoints.Select(w => w.Cell).ToArray();
+            long[] numbers = WaypointUses(map).Select(u => u.Get()).ToArray();
+            Action houses = HouseChange.Remember(map);
+            return () =>
             {
-                int? cell = waypoint.Cell;
-                restore.Add(() => waypoint.Cell = cell);
-            }
-            foreach ((Func<long> get, Action<long> set) in WaypointUses(map))
-            {
-                long number = get();
-                restore.Add(() => set(number));
-            }
-            foreach ((Func<HouseType> get, Action<HouseType> set) in Owners(map))
-            {
-                HouseType owner = get();
-                restore.Add(() => set(owner));
-            }
-            foreach (TeamType team in map.TeamTypes)
-            {
-                HouseType owner = team.House;
-                restore.Add(() => team.House = owner);
-            }
-            foreach (Trigger trigger in map.Triggers)
-            {
-                (string house, long event1, long event2, long action1, long action2) = (trigger.House, trigger.Event1.Data, trigger.Event2.Data, trigger.Action1.Data, trigger.Action2.Data);
-                restore.Add(() => (trigger.House, trigger.Event1.Data, trigger.Event2.Data, trigger.Action1.Data, trigger.Action2.Data) = (house, event1, event2, action1, action2));
-            }
-            return () => restore.ForEach(r => r());
-        }
-
-        private static IEnumerable<(Func<HouseType> Get, Action<HouseType> Set)> Owners(Map map)
-        {
-            foreach (Building b in map.Buildings.OfType<Building>().Select(b => b.Occupier).Where(b => b.IsPrebuilt)) yield return (() => b.House, h => b.House = h);
-            foreach (ICellOccupier o in map.Technos.OfType<ICellOccupier>().Select(t => t.Occupier))
-            {
-                if (o is Unit unit) yield return (() => unit.House, h => unit.House = h);
-                else if (o is InfantryGroup group) foreach (Infantry man in group.Infantry.Where(i => i != null)) yield return (() => man.House, h => man.House = h);
-            }
+                for (int i = 0; i < cells.Length; ++i) map.Waypoints[i].Cell = cells[i];
+                foreach (((Func<long> _, Action<long> set), long number) in WaypointUses(map).ToArray().Zip(numbers)) set(number);
+                houses();
+            };
         }
     }
 }
