@@ -42,7 +42,8 @@
         <ComboBox Name="HouseCombo" MinWidth="110" IsEnabled="False" />
       </StackPanel>
       <Separator Width="12" />
-      <ToggleButton Name="EraserButton" Content="Eraser" IsEnabled="False" />
+      <ToggleButton Name="EraserButton" Content="Eraser" IsEnabled="False"
+                    ToolTip.Tip="Removes the top thing you click, whichever tab is open. Delete removes the selected object." />
       <Separator Width="12" />
       <Button Name="UpdatesButton" Content="Check for updates" />
       <Separator Width="12" />
@@ -119,6 +120,10 @@
     <ScrollViewer Grid.Column="4" VerticalScrollBarVisibility="Auto">
       <StackPanel Name="PropertiesPanel" IsVisible="False" Spacing="6" Margin="6">
         <TextBlock Name="PropTitle" FontWeight="Bold" />
+        <StackPanel Name="PropTypeRow" Spacing="6">
+          <TextBlock Text="Type" />
+          <ComboBox Name="PropType" HorizontalAlignment="Stretch" />
+        </StackPanel>
         <TextBlock Text="House" />
         <ComboBox Name="PropHouse" HorizontalAlignment="Stretch" />
         <TextBlock Text="Strength" />

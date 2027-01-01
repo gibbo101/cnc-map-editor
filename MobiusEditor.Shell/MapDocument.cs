@@ -260,10 +260,14 @@ namespace MobiusEditor.Shell
         public void EraseUnitAt(Point location)
         {
             RequireOpen();
-            if (!(Map.Technos[location] is Unit unit)) return;
-            Point actual = Map.Technos[unit].Value;
-            Map.Technos.Remove(unit);
-            TrackOccupier(unit, actual, added: false);
+            if (Map.Technos[location] is Unit unit) RemoveOccupier(unit);
+        }
+
+        private void RemoveOccupier(ICellOccupier occupier)
+        {
+            Point actual = Map.Technos[occupier].Value;
+            Map.Technos.Remove(occupier);
+            TrackOccupier(occupier, actual, added: false);
         }
 
         /// <summary>
@@ -294,7 +298,15 @@ namespace MobiusEditor.Shell
                 ? InfantryGroup.ClosestStoppingTypes(subPixel.Value).Cast<int>().Where(i => group.Infantry[i] != null).DefaultIfEmpty(-1).First()
                 : Array.FindIndex(group.Infantry, i => i != null);
             if (stop < 0) return;
-            Infantry infantry = group.Infantry[stop];
+            RemoveInfantry(group.Infantry[stop]);
+        }
+
+        private void RemoveInfantry(Infantry infantry)
+        {
+            InfantryGroup group = infantry.InfantryGroup;
+            Point location = Map.Technos[group].Value;
+            Map.Metrics.GetCell(location, out int cell);
+            int stop = group.GetLocation(infantry);
             ObjectEdit.RemoveInfantry(Map, group, stop);
             TrackInfantry(location, cell, stop, infantry, added: false);
         }
@@ -391,6 +403,18 @@ namespace MobiusEditor.Shell
             }
             undoRedo.Track(_ => Apply(before, prioritiesBefore), _ => Apply(after, prioritiesAfter), this);
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Makes a placed soldier or unit another type, keeping the rest. One undo step; a type it can't become changes nothing.</summary>
+        public void ChangeType(ITechno techno, ITechnoType type)
+        {
+            RequireOpen();
+            if (!ObjectEdit.ChangeableTypes(Map, techno).Contains(type)) return;
+            EditObjectProperties(techno, () =>
+            {
+                if (techno is Infantry infantry) infantry.Type = (InfantryType)type;
+                else if (techno is Unit unit) unit.Type = (UnitType)type;
+            });
         }
 
         /// <summary>Captures the rebuild order, placed buildings and kept entries alike; the result puts it back.</summary>
@@ -679,7 +703,11 @@ namespace MobiusEditor.Shell
         public void EraseBuildingAt(Point location)
         {
             RequireOpen();
-            if (!(Map.Buildings[location] is Building building)) return;
+            if (Map.Buildings[location] is Building building) RemoveBuilding(building);
+        }
+
+        private void RemoveBuilding(Building building)
+        {
             Map map = Map;
             Point actual = map.Buildings[building].Value;
             Action prioritiesBefore = BasePriorities();
@@ -732,10 +760,59 @@ namespace MobiusEditor.Shell
         public void EraseTerrainAt(Point location)
         {
             RequireOpen();
-            if (!(Map.Technos[location] is Terrain terrain)) return;
-            Point actual = Map.Technos[terrain].Value;
-            Map.Technos.Remove(terrain);
-            TrackOccupier(terrain, actual, added: false);
+            if (Map.Technos[location] is Terrain terrain) RemoveOccupier(terrain);
+        }
+
+        /// <summary>Removes a placed object from the map. One undo step; false when it isn't on the map.</summary>
+        public bool EraseObject(object techno)
+        {
+            RequireOpen();
+            if (!IsObjectOnMap(techno)) return false;
+            switch (techno)
+            {
+                case Building building:
+                    RemoveBuilding(building);
+                    break;
+                case Infantry infantry:
+                    RemoveInfantry(infantry);
+                    break;
+                case ICellOccupier occupier:
+                    RemoveOccupier(occupier);
+                    break;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Removes the top thing on a cell: the object there, else the overlay, else the smudge. False when
+        /// only the ground is left, which stays.
+        /// </summary>
+        public bool EraseTopAt(Point location, Point? subPixel = null)
+        {
+            RequireOpen();
+            if (!Map.Metrics.Contains(location)) return false;
+            if (EraseObject(ObjectAt(location, subPixel))) return true;
+            if (!Map.IsIgnorableOverlay(Map.Overlay[location])) EraseOverlay(location, Map.Overlay[location].Type);
+            else if (HasLooseSmudge(location)) EraseSmudge(location);
+            else return false;
+            return true;
+        }
+
+        /// <summary>Smudge that isn't part of a building's own bib.</summary>
+        private bool HasLooseSmudge(Point location) => Map.Smudge[location] is Smudge smudge && !smudge.IsAutoBib;
+
+        /// <summary>The cells the top thing on a cell covers; null where only the ground is left.</summary>
+        public Rectangle? EraseBoundsAt(Point location)
+        {
+            RequireOpen();
+            if (!Map.Metrics.Contains(location)) return null;
+            switch (ObjectAt(location))
+            {
+                case null when Map.IsIgnorableOverlay(Map.Overlay[location]) && !HasLooseSmudge(location): return null;
+                case Building building: return new Rectangle(Map.Buildings[building].Value, building.Type.Size);
+                case Terrain terrain: return new Rectangle(Map.Technos[terrain].Value, terrain.Type.Size);
+                default: return new Rectangle(location, new Size(1, 1));
+            }
         }
 
         private void TrackOccupier(ICellOccupier occupier, Point location, bool added)
@@ -788,14 +865,15 @@ namespace MobiusEditor.Shell
             AfterOperation();
         }
 
-        public void EraseCellTrigger(Point location)
+        public bool EraseCellTrigger(Point location)
         {
             RequireOpen();
-            if (!Map.Metrics.GetCell(location, out int cell) || Map.CellTriggers[cell] == null) return;
+            if (!Map.Metrics.GetCell(location, out int cell) || Map.CellTriggers[cell] == null) return false;
             if (!cellTriggerUndo.ContainsKey(cell)) cellTriggerUndo[cell] = Map.CellTriggers[cell];
             Map.CellTriggers[cell] = null;
             cellTriggerRedo[cell] = null;
             AfterOperation();
+            return true;
         }
 
         /// <summary>Places (or moves) a waypoint's flag; one cell per waypoint, one undo step per move.</summary>
@@ -807,13 +885,14 @@ namespace MobiusEditor.Shell
         }
 
         /// <summary>Clears the first waypoint flag found on the cell.</summary>
-        public void EraseWaypointAt(Point location)
+        public bool EraseWaypointAt(Point location)
         {
             RequireOpen();
-            if (!Map.Metrics.GetCell(location, out int cell)) return;
+            if (!Map.Metrics.GetCell(location, out int cell)) return false;
             int index = Array.FindIndex(Map.Waypoints, w => w.Cell == cell);
-            if (index < 0) return;
+            if (index < 0) return false;
             MoveWaypoint(index, null);
+            return true;
         }
 
         private void MoveWaypoint(int index, int? cell)

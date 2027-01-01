@@ -110,6 +110,17 @@ namespace MobiusEditor.Model
             else CompactBuildPriorities(plugin.Map);
         }
 
+        /// <summary>The types a placed object can become: soldiers any soldier, units those that move as they do.</summary>
+        public static IEnumerable<ITechnoType> ChangeableTypes(Map map, ITechno techno)
+        {
+            switch (techno)
+            {
+                case Infantry _: return map.InfantryTypes;
+                case Unit unit: return map.UnitTypes.Where(t => t.IsAircraft == unit.Type.IsAircraft && t.IsVessel == unit.Type.IsVessel);
+                default: return Enumerable.Empty<ITechnoType>();
+            }
+        }
+
         /// <summary>The triggers whose event or action applies to this kind of object.</summary>
         public static IEnumerable<Trigger> EligibleTriggers(Map map, ITechno techno)
         {

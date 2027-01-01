@@ -270,6 +270,9 @@ would only tempt the native editor to slip. Not part of the plan.
 - The editor asks GitHub for its newest release at the start and on **Check for updates** (`UpdateCheck`,
   `UpdateWindow`). It only names the version and opens the browser, and never installs. The release tag must be
   `v<version>` and the release not a pre-release, or nobody is told.
+- The Eraser removes the top thing under the pointer whichever tab is open (`MapDocument.EraseTopAt`). It leaves the
+  ground unless a ground brush is chosen, and cell triggers and waypoints unless their tab is open. Delete removes the
+  selected object, and a Type box turns a soldier or unit into another of its kind.
 - Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
   start, win or lose, and its `.json` lists one start per player.
 - Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open

@@ -17,6 +17,8 @@ namespace MobiusEditor.Shell
     public sealed class ObjectPropertiesPresentation
     {
         public string Title { get; internal set; }
+        /// <summary>What the object can be changed to; null for one that keeps its type.</summary>
+        public TypePicker Types { get; internal set; }
         public HousePicker Houses { get; internal set; }
         /// <summary>The internal name of the owner.</summary>
         public string House { get; internal set; }
@@ -55,6 +57,7 @@ namespace MobiusEditor.Shell
             {
                 case Unit unit:
                     p.Title = unit.Type.Name + " (" + (unit.Type.IsAircraft ? "Aircraft" : unit.Type.IsVessel ? "Vessel" : "Unit") + ")";
+                    p.Types = new TypePicker(ObjectEdit.ChangeableTypes(map, unit));
                     FillTechno(p, unit.House, unit.Strength, unit.Direction, unit.Trigger);
                     p.Directions = map.UnitDirectionTypes.Select(d => d.Name).ToList();
                     p.MissionVisible = true;
@@ -65,6 +68,7 @@ namespace MobiusEditor.Shell
                     break;
                 case Infantry infantry:
                     p.Title = infantry.Type.Name + " (Infantry)";
+                    p.Types = new TypePicker(ObjectEdit.ChangeableTypes(map, infantry));
                     FillTechno(p, infantry.House, infantry.Strength, infantry.Direction, infantry.Trigger);
                     p.Directions = map.UnitDirectionTypes.Select(d => d.Name).ToList();
                     p.MissionVisible = true;

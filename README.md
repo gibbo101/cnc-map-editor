@@ -124,11 +124,11 @@ co-op missions and one for rules only the map uses: see [Making a co-op mission]
 Save (Ctrl+S) writes over the open map; the first save of a session keeps the old file as `.bak`.
 
 Tool tabs (Tiles / Terrain / Overlay / Buildings / Units / Infantry / Smudge / Cell trig. /
-Waypoints) with one brush active at a time — left-click paints, the Eraser erases what that
-brush would paint, and right-click puts the brush away. Objects place with the toolbar's House. A left click with **no** brush
-selects the object under the cell for the properties panel (house, strength, direction, order,
+Waypoints) with one brush active at a time — left-click paints, the Eraser removes the top
+thing under the pointer whichever tab is open, and right-click puts the brush away. Objects place with the toolbar's House. A left click with **no** brush
+selects the object under the cell for the properties panel (type, house, strength, direction, order,
 trigger, and the building base/prebuilt/sellable/rebuild extras, with the original editor's
-eligibility rules); holding that click and releasing elsewhere moves the object. Triggers…
+eligibility rules); holding that click and releasing elsewhere moves the object, and Delete removes it. Triggers…
 and Teams… open the scripting dialogs — working-copy editing, committed on OK as a single
 undo step, with a trigger filter box and an in-dialog Check run.
 

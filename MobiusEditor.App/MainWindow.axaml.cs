@@ -28,6 +28,7 @@ namespace MobiusEditor.App
         private object selectedObject;
         private bool updatingProperties;
         private MobiusEditor.Shell.HousePicker placementHouses, propertyHouses;
+        private MobiusEditor.Shell.TypePicker propertyTypes;
         private System.Drawing.Point? pointerSubPixel;
         private object dragObject;
         private System.Drawing.Point? dragStartCell;
@@ -371,6 +372,10 @@ namespace MobiusEditor.App
             {
                 PropertiesPanel.IsVisible = true;
                 PropTitle.Text = p.Title;
+                propertyTypes = p.Types;
+                PropTypeRow.IsVisible = p.Types != null;
+                PropType.ItemsSource = p.Types?.Labels;
+                PropType.SelectedIndex = p.Types?.IndexOf((selectedObject as MobiusEditor.Interface.ITechno)?.TechnoType) ?? -1;
                 propertyHouses = p.Houses;
                 PropHouse.ItemsSource = p.Houses.Labels;
                 PropHouse.SelectedIndex = p.Houses.IndexOf(p.House);
@@ -413,6 +418,13 @@ namespace MobiusEditor.App
 
         private void WireProperties()
         {
+            PropType.SelectionChanged += (s, e) =>
+            {
+                if (updatingProperties || !(selectedObject is MobiusEditor.Interface.ITechno techno)
+                    || !(propertyTypes?.At(PropType.SelectedIndex) is MobiusEditor.Interface.ITechnoType type)) return;
+                document.ChangeType(techno, type);
+                RefreshProperties();
+            };
             PropHouse.SelectionChanged += (s, e) =>
             {
                 if (updatingProperties || !(propertyHouses?.At(PropHouse.SelectedIndex) is MobiusEditor.Model.HouseType house)) return;
@@ -611,17 +623,18 @@ namespace MobiusEditor.App
         {
             PaletteEntry entry = ActiveEntry();
             bool eraser = EraserOn;
-            bool boxOnly = entry == null && (eraser || SelectedCellTrigger != null || SelectedWaypoint >= 0);
+            bool boxOnly = eraser || entry == null && (SelectedCellTrigger != null || SelectedWaypoint >= 0);
             if (document == null || !document.IsOpen || cell == null || (entry == null && !boxOnly))
             {
                 GhostBorder.IsVisible = false;
                 return;
             }
             System.Drawing.Size tile = document.TileSize;
-            System.Drawing.Size footprint = entry?.Item.FootprintCells ?? new System.Drawing.Size(1, 1);
-            GhostBorder.Margin = new Thickness(cell.Value.X * tile.Width, cell.Value.Y * tile.Height, 0, 0);
-            GhostBorder.Width = footprint.Width * tile.Width;
-            GhostBorder.Height = footprint.Height * tile.Height;
+            System.Drawing.Size brush = entry != null && (!eraser || SelectedTemplate != null) ? entry.Item.FootprintCells : new System.Drawing.Size(1, 1);
+            System.Drawing.Rectangle box = (eraser ? document.EraseBoundsAt(cell.Value) : null) ?? new System.Drawing.Rectangle(cell.Value, brush);
+            GhostBorder.Margin = new Thickness(box.X * tile.Width, box.Y * tile.Height, 0, 0);
+            GhostBorder.Width = box.Width * tile.Width;
+            GhostBorder.Height = box.Height * tile.Height;
             Avalonia.Media.Imaging.Bitmap live = eraser || entry == null ? null : GhostPreviewFor(entry);
             GhostImage.Source = eraser ? null : (live ?? entry?.Image);
             // The live render already carries the preview alpha; only the thumbnail fallback dims.
@@ -800,6 +813,7 @@ namespace MobiusEditor.App
                     erasing = true;
                     document.BeginStroke();
                     EraseAt(cell.Value);
+                    UpdateGhost(cell);
                     return;
                 }
                 painting = true;
@@ -874,35 +888,14 @@ namespace MobiusEditor.App
         }
 
         /// <summary>
-        /// The eraser removes what the selected brush would paint; with no brush, what the
-        /// active tool tab holds.
+        /// The eraser removes the top thing on the cell. Cell triggers and waypoints go first while their
+        /// tab is open, and the ground only under a ground brush.
         /// </summary>
         private void EraseAt(System.Drawing.Point cell)
         {
-            if (SelectedOverlay != null) document.EraseOverlay(cell, SelectedOverlay);
-            else if (SelectedTerrain != null) document.EraseTerrainAt(cell);
-            else if (SelectedBuilding != null) document.EraseBuildingAt(cell);
-            else if (SelectedUnit != null) document.EraseUnitAt(cell);
-            else if (SelectedInfantry != null) document.EraseInfantryAt(cell, pointerSubPixel);
-            else if (SelectedSmudge != null) document.EraseSmudge(cell, SelectedSmudge);
-            else if (SelectedCellTrigger != null) document.EraseCellTrigger(cell);
-            else if (SelectedWaypoint >= 0) document.EraseWaypointAt(cell);
-            else if (SelectedTemplate != null) document.EraseTemplate(cell, SelectedTemplate);
-            else
-            {
-                switch (ToolTabs.SelectedIndex)
-                {
-                    case 0: document.EraseTemplate(cell); break;
-                    case 1: document.EraseTerrainAt(cell); break;
-                    case 2: document.EraseOverlay(cell); break;
-                    case 3: document.EraseBuildingAt(cell); break;
-                    case 4: document.EraseUnitAt(cell); break;
-                    case 5: document.EraseInfantryAt(cell, pointerSubPixel); break;
-                    case 6: document.EraseSmudge(cell); break;
-                    case 7: document.EraseCellTrigger(cell); break;
-                    case 8: document.EraseWaypointAt(cell); break;
-                }
-            }
+            bool erased = SelectedCellTrigger != null || ToolTabs.SelectedIndex == 7 ? document.EraseCellTrigger(cell)
+                : (SelectedWaypoint >= 0 || ToolTabs.SelectedIndex == 8) && document.EraseWaypointAt(cell);
+            if (!erased && !document.EraseTopAt(cell, pointerSubPixel) && SelectedTemplate != null) document.EraseTemplate(cell, SelectedTemplate);
             lastPaintCell = cell;
         }
 
@@ -933,6 +926,15 @@ namespace MobiusEditor.App
                     e.Handled = true;
                     return;
                 }
+            }
+            if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None && document != null && document.IsOpen
+                && selectedObject != null && !(FocusManager?.GetFocusedElement() is TextBox))
+            {
+                document.EraseObject(selectedObject);
+                dragObject = null;
+                RefreshProperties();
+                e.Handled = true;
+                return;
             }
             base.OnKeyDown(e);
         }
