@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
+using MobiusEditor.Headless;
 using MobiusEditor.Interface;
 using MobiusEditor.Model;
 using MobiusEditor.Shell;
@@ -22,6 +23,8 @@ namespace MobiusEditor.App
             public string Edge;
             public bool PlayerControl;
             public AlliesMask Allies;
+            /// <summary>The keys of the mods' own switches that are on.</summary>
+            public string Switches = "";
         }
 
         private readonly MapDocument document;
@@ -88,6 +91,7 @@ namespace MobiusEditor.App
                 foreach (CheckBox check in flagChecks) check.IsVisible = false;
             }
 
+            ICoopMap switches = document.Plugin as ICoopMap;
             foreach (House house in map.Houses)
             {
                 RA.House ra = house as RA.House;
@@ -96,6 +100,7 @@ namespace MobiusEditor.App
                     Credits = house.Credits, MaxBuilding = house.MaxBuilding, MaxUnit = house.MaxUnit, Edge = house.Edge, Allies = house.Allies,
                     TechLevel = ra?.TechLevel ?? 0, IQ = ra?.IQ ?? 0, MaxInfantry = ra?.MaxInfantry ?? 0, MaxVessel = ra?.MaxVessel ?? 0,
                     PlayerControl = ra?.PlayerControl ?? false,
+                    Switches = switches == null ? "" : string.Join(" ", switches.HouseSwitches.Where(o => HouseSwitch.IsOn(switches, house.Type, o)).Select(o => o.Key)),
                 };
             }
             bool raHouses = map.Houses.Any(h => h is RA.House);
@@ -104,6 +109,12 @@ namespace MobiusEditor.App
             foreach (HouseType ally in map.HousesForAlliances.Select(h => h.Type))
             {
                 AlliesPanel.Children.Add(new CheckBox { Content = ally.Label, Tag = ally.ID });
+            }
+            foreach (ManifestHouseSwitch option in switches?.HouseSwitches ?? Array.Empty<ManifestHouseSwitch>())
+            {
+                CheckBox box = new CheckBox { Content = option.Label, Tag = option.Key };
+                if (!string.IsNullOrWhiteSpace(option.Tip)) ToolTip.SetTip(box, option.Tip);
+                SwitchesPanel.Children.Add(box);
             }
             receivers = new HousePicker(map.Houses.Select(h => h.Type), withNone: true);
             GiveCombo.ItemsSource = new[] { "Nobody" }.Concat(receivers.Labels.Skip(1)).ToList();
@@ -180,6 +191,12 @@ namespace MobiusEditor.App
                             ra.MaxInfantry = v.MaxInfantry;
                             ra.MaxVessel = v.MaxVessel;
                             ra.PlayerControl = v.PlayerControl;
+                        }
+                        // One that wasn't touched stays as the map or its changed rules have it.
+                        foreach (ManifestHouseSwitch option in switches?.HouseSwitches ?? Array.Empty<ManifestHouseSwitch>())
+                        {
+                            bool on = v.Switches.Split(' ').Contains(option.Key);
+                            if (changed && on != shown.Switches.Split(' ').Contains(option.Key)) HouseSwitch.Set(switches, house.Type, option, on);
                         }
                     }
                     if (coop != null && StoreCoop()) coop.Apply((ICoopMap)document.Plugin);
@@ -283,6 +300,8 @@ namespace MobiusEditor.App
             PlayerControlCheck.IsChecked = v.PlayerControl;
             foreach (CheckBox ally in AlliesPanel.Children.OfType<CheckBox>()) ally.IsChecked = v.Allies.Contains((int)ally.Tag);
             HouseType house = document.Map.HouseTypes.First(h => h.Equals(name));
+            SwitchesPanel.IsEnabled = HouseSwitch.AppliesTo(house);
+            foreach (CheckBox box in SwitchesPanel.Children.OfType<CheckBox>()) box.IsChecked = v.Switches.Split(' ').Contains((string)box.Tag);
             bool gives = gifts.TryGetValue(house, out (HouseType To, bool Settings) gift);
             showingHouse = true;
             HasLabel.Text = "On the map it has: " + HouseContents.Of(document.Map, house) + ".";
@@ -305,6 +324,7 @@ namespace MobiusEditor.App
             v.MaxVessel = (int)(MaxVesselNud.Value ?? v.MaxVessel);
             if (EdgeCombo.SelectedItem is string edge) v.Edge = edge;
             v.PlayerControl = PlayerControlCheck.IsChecked == true;
+            v.Switches = string.Join(" ", SwitchesPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag));
             AlliesMask allies = new AlliesMask(0);
             foreach (CheckBox ally in AlliesPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked == true)) allies.Set((int)ally.Tag);
             v.Allies = allies;

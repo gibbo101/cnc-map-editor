@@ -204,5 +204,39 @@ namespace MobiusEditor.Shell.Tests
                 Assert.False(Settings(doc, "Multi3").Enabled);
             }
         }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AModsOwnSwitchGoesAlongWithTheSettings(bool settings)
+        {
+            using (MapDocument doc = new MapDocument(new MobiusEditor.Headless.EditorSession(TestPaths.GameDir, GameType.RedAlert, new[] { NamingMod.WithSwitch() })))
+            {
+                doc.NewMap("Temperate");
+                ICoopMap map = (ICoopMap)doc.Plugin;
+                string[] On() => new[] { "BadGuy", "Ukraine", "Turkey" }.Where(h => map.GetExtraValue(h, "HarvestBoost") == "yes").ToArray();
+                map.SetExtraValue("BadGuy", "HarvestBoost", "yes");
+                Change(doc, settings, ("BadGuy", "Ukraine"), ("Ukraine", "BadGuy"));
+                Assert.Equal(new[] { settings ? "Ukraine" : "BadGuy" }, On());
+                doc.Undo();
+                Assert.Equal(new[] { "BadGuy" }, On());
+                // A house that only takes over keeps nothing of its own, and the one that gave it all keeps its own settings.
+                Change(doc, settings, ("Turkey", "BadGuy"));
+                Assert.Equal(settings ? new string[0] : new[] { "BadGuy" }, On());
+            }
+        }
+
+        [Fact]
+        public void APlayersHouseNeverGetsAModsSwitch()
+        {
+            using (MapDocument doc = new MapDocument(new MobiusEditor.Headless.EditorSession(TestPaths.GameDir, GameType.RedAlert, new[] { NamingMod.WithSwitch() })))
+            {
+                doc.NewMap("Temperate");
+                ICoopMap map = (ICoopMap)doc.Plugin;
+                map.SetExtraValue("BadGuy", "HarvestBoost", "yes");
+                Change(doc, true, ("BadGuy", "Multi3"));
+                Assert.Null(map.GetExtraValue("Multi3", "HarvestBoost"));
+            }
+        }
     }
 }

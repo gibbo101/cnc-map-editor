@@ -90,6 +90,8 @@ should have, and for each of them add a trigger with "All Destroyed..." for thei
 - **Money and technology:** under Houses, set Credits and Tech level for each player. A tech level
   the map sets wins over the lobby's. Credits are in hundreds, so 50 is 5000.
 - **Enemy houses:** give each its own Credits too, and leave the players out of its allies.
+  If your version of Tiberian Factions has it, there is a tick box there for an enemy whose harvests
+  pay far more, as in Tiberian Dawn's own missions.
   Its factories stand idle until a trigger gives it "Production begins...", unless its IQ is 5 or more.
 - **Removing single items:** on the Rules tab, `[TDOBLI]` with `TechLevel=-1` under it stops the Obelisk
   being built. Any rule from `rules.ini` can be changed this way for this one map.

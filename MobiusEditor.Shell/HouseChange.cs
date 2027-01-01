@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MobiusEditor.Headless;
 using MobiusEditor.Interface;
 using MobiusEditor.Model;
 using MobiusEditor.RedAlert;
@@ -42,6 +43,7 @@ namespace MobiusEditor.Shell
             Map map = plugin.Map;
             bool coop = plugin is ICoopMap { IsCoopMission: true };
             MoveSettings(map, coop);
+            if (plugin is ICoopMap own) MoveSwitches(own);
             Move(map, moves.ToDictionary(m => m.Key, m => m.Value.To));
             // A co-op mission is always played by its first seat.
             if (!coop) map.BasicSection.Player = Moved(map.BasicSection.Player);
@@ -74,6 +76,13 @@ namespace MobiusEditor.Shell
                 foreach ((HouseType _, HouseType to) in replaced.Where(r => was.Contains(r.From.ID))) now.Set(to.ID);
                 house.Allies = now;
             }
+        }
+
+        private void MoveSwitches(ICoopMap map)
+        {
+            (HouseType To, ManifestHouseSwitch Option, bool On)[] moved = moves.Where(m => m.Value.Settings)
+                .SelectMany(m => map.HouseSwitches.Select(o => (m.Value.To, o, HouseSwitch.IsOn(map, m.Key, o)))).ToArray();
+            foreach ((HouseType to, ManifestHouseSwitch option, bool on) in moved) HouseSwitch.Set(map, to, option, on);
         }
 
         private static Model.House Copy(Model.House house)

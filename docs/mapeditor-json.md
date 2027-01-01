@@ -16,7 +16,7 @@ skip surfaces as a load warning (`cncmap validate`, `EditorSession.ManifestLoadW
 ```json
 { "format": 1, "game_type": "RA",
   "buildings": [ ... ], "units": [ ... ], "infantry": [ ... ], "templates": [ ... ],
-  "overlays": [ ... ], "terrain": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ], "quarries": [ ... ],
+  "overlays": [ ... ], "terrain": [ ... ], "resources": [ ... ], "theaters": [ ... ], "houses": [ ... ], "quarries": [ ... ], "house_switches": [ ... ],
   "map": { "grid": 256, "ini_format": 4 } }
 ```
 
@@ -93,6 +93,19 @@ Red Alert targets the mod's DLL adds to the "Attack a Type" team order and the "
 target" trigger action. `id` is the number maps write, from 12 to 255 (0 to 11 are the game's
 own), and `name` is the label the editor shows. The first mod to use an id wins. A map using an
 id nobody declares keeps it, but the editor shows only the number.
+
+## `house_switches`
+
+```json
+"house_switches": [ { "key": "HarvestBoost", "label": "Harvests pay far more", "tip": "Only while the computer plays this house." } ]
+```
+
+Yes or no settings the mod's DLL reads from a house's own section of a Red Alert map. The editor shows
+each as a tick box under Settings… > Houses, with `label` beside it and `tip` (optional) when the mouse
+rests on it. Ticked, it writes `key=yes` in the section of that house; otherwise the key isn't there. The
+boxes are greyed out for `Multi1` to `Multi8`, the houses of human players. `key` is made of letters,
+digits and `_`, and can't be one of a house's own settings. The first mod to use a key wins. Editors
+before 0.10.3 ignore this part, and every editor keeps the keys a map already has.
 
 ## Merge semantics
 

@@ -14,6 +14,10 @@ namespace MobiusCore.Tests
 
         public static string Dir() => Write("NamingMod", Manifest);
 
+        /// <summary>A mod whose DLL reads HarvestBoost=yes from a house's section.</summary>
+        public static string WithSwitch() => Write("SwitchMod", @"{ ""format"": 1, ""game_type"": ""RA"", ""house_switches"": [
+            { ""key"": ""HarvestBoost"", ""label"": ""Harvests pay far more"", ""tip"": ""Only while the computer plays it."" } ] }");
+
         /// <summary>A mod folder holding just this manifest.</summary>
         public static string Write(string name, string manifest)
         {

@@ -161,6 +161,14 @@ namespace MobiusEditor.Headless
         public string Name { get; set; }
     }
 
+    /// <summary>A yes or no the mod's DLL reads from a house's own section of a map.</summary>
+    public sealed class ManifestHouseSwitch
+    {
+        public string Key { get; set; }
+        public string Label { get; set; }
+        public string Tip { get; set; }
+    }
+
     public sealed class ModManifest
     {
         public const string FileName = "mapeditor.json";
@@ -178,6 +186,7 @@ namespace MobiusEditor.Headless
         public List<ManifestTheater> Theaters { get; } = new List<ManifestTheater>();
         public List<ManifestHouse> Houses { get; } = new List<ManifestHouse>();
         public List<ManifestQuarry> Quarries { get; } = new List<ManifestQuarry>();
+        public List<ManifestHouseSwitch> HouseSwitches { get; } = new List<ManifestHouseSwitch>();
         /// <summary>The mod's DLL reads Red Alert maps on the 256 grid (NewINIFormat=4), so the editor may make them.</summary>
         public bool DeclaresBigGrid { get; private set; }
 
@@ -217,6 +226,7 @@ namespace MobiusEditor.Headless
             ParseEntries(root["theaters"], "theater", modName, warnings, ParseTheater, manifest.Theaters);
             ParseEntries(root["houses"], "house", modName, warnings, ParseHouse, manifest.Houses);
             ParseEntries(root["quarries"], "quarry", modName, warnings, ParseQuarry, manifest.Quarries);
+            ParseEntries(root["house_switches"], "house switch", modName, warnings, ParseHouseSwitch, manifest.HouseSwitches);
             if (root["map"] is JObject map)
             {
                 int? grid = (int?)map["grid"], iniFormat = (int?)map["ini_format"];
@@ -382,6 +392,21 @@ namespace MobiusEditor.Headless
             int id = Required<int>(o, "id");
             if (id < 12 || id > 255) throw new ArgumentException("ids run from 12 to 255; 0 to 11 are the game's own targets");
             return new ManifestQuarry { Id = id, Name = Required<string>(o, "name") };
+        }
+
+        /// <summary>The keys of a house's section that the game or the editor has a meaning for already.</summary>
+        private static readonly HashSet<string> houseKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Allies", "Credits", "Edge", "IQ", "MaxBuilding", "MaxInfantry", "MaxUnit", "MaxVessel", "PlayerControl", "Side", "TechLevel",
+        };
+
+        private static ManifestHouseSwitch ParseHouseSwitch(JObject o)
+        {
+            string key = Required<string>(o, "key"), label = Required<string>(o, "label").Trim();
+            if (key.Length == 0 || !key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) throw new ArgumentException($"key '{key}' must be letters and digits");
+            if (houseKeys.Contains(key)) throw new ArgumentException($"key '{key}' is one of a house's own settings");
+            if (label.Length == 0) throw new ArgumentException($"key '{key}' needs a label");
+            return new ManifestHouseSwitch { Key = key, Label = label, Tip = (string)o["tip"] };
         }
 
         private static ManifestTheater ParseTheater(JObject o)

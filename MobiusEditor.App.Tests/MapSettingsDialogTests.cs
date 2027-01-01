@@ -227,5 +227,57 @@ namespace MobiusEditor.App.Tests
             Click(dialog, "OkButton");
             Assert.Equal("MYMOVIE", window.Document.Map.BasicSection.Lose);
         }
+
+        [AvaloniaFact]
+        public void AModsSwitchIsTickedHouseByHouseAndSavedInTheHousesSection()
+        {
+            string map = TestPaths.Output("house-switch.ini"), saved = TestPaths.Output("house-switch-saved.ini");
+            File.Copy(Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini"), map, true);
+            MainWindow window = new MainWindow(new[] { map, "--game", TestPaths.GameDir, "--mod", NamingMod.WithSwitch() });
+            window.Show();
+            Pump.UntilMapReady(window);
+            string[] On()
+            {
+                window.Document.Save(saved);
+                MobiusEditor.Utility.INI ini = new MobiusEditor.Utility.INI();
+                ini.Parse(File.ReadAllText(saved));
+                return ini.Sections.Where(s => s.TryGetValue("HarvestBoost") == "yes").Select(s => s.Name).ToArray();
+            }
+            void Tick(string house, bool on)
+            {
+                MapSettingsWindow dialog = window.OpenSettingsDialog();
+                ComboBox combo = dialog.FindControl<ComboBox>("HouseCombo");
+                CheckBox box = dialog.FindControl<StackPanel>("SwitchesPanel").Children.OfType<CheckBox>().Single();
+                Assert.Equal(("Harvests pay far more", "Only while the computer plays it."), (box.Content, ToolTip.GetTip(box)));
+                void Pick(string name) { combo.SelectedItem = name; Dispatcher.UIThread.RunJobs(); }
+                Pick("Multi2");
+                Assert.False(box.IsEffectivelyEnabled);
+                Pick(house);
+                Assert.Equal((true, !on), (box.IsEffectivelyEnabled, box.IsChecked));
+                box.IsChecked = on;
+                Pick("Greece");
+                Assert.False(box.IsChecked);
+                Pick(house);
+                Assert.Equal(on, box.IsChecked);
+                Click(dialog, "OkButton");
+            }
+            Assert.Empty(On());
+            Tick("Turkey", true);
+            Assert.Equal(new[] { "Turkey" }, On());
+            window.Document.Undo();
+            Assert.Empty(On());
+            window.Document.Redo();
+            Tick("Turkey", false);
+            Assert.Empty(On());
+        }
+
+        [AvaloniaFact]
+        public void WithoutAModThatHasOneThereIsNoSwitch()
+        {
+            MainWindow window = new MainWindow(new[] { Path.Combine(TestPaths.OfficialMapsDir, "scm05ea.ini"), "--game", TestPaths.GameDir });
+            window.Show();
+            Pump.UntilMapReady(window);
+            Assert.Empty(window.OpenSettingsDialog().FindControl<StackPanel>("SwitchesPanel").Children);
+        }
     }
 }

@@ -323,7 +323,10 @@ namespace MobiusEditor.RedAlert
                 extraSections = extraSections ?? new INI().Sections;
                 (extraSections[section] ?? extraSections.Add(section))[key] = value;
             }
-            else extraSections?[section]?.Remove(key);
+            else if (extraSections?[section] is INISection held && held.Remove(key) && held.Empty)
+            {
+                extraSections.Remove(section);
+            }
         }
 
         public IEnumerable<string> SetExtraIniText(string extraIniText, out bool footPrintsChanged, out HashSet<Point> refreshPoints)
@@ -721,6 +724,7 @@ namespace MobiusEditor.RedAlert
             List<BuildingType> buildingTypes = ModTypeFactory.MergeBuildings(BuildingTypes.GetTypes(), manifests, Globals.AllowWallBuildings, modTypeWarnings);
             List<InfantryType> infantryTypes = ModTypeFactory.MergeInfantry(InfantryTypes.GetTypes(), manifests, modTypeWarnings);
             List<UnitType> unitTypes = ModTypeFactory.MergeUnits(UnitTypes.GetTypes(false), manifests, modTypeWarnings);
+            HouseSwitches = manifests.SelectMany(m => m.HouseSwitches).DistinctBy(s => s.Key, StringComparer.OrdinalIgnoreCase).ToArray();
             List<OverlayType> overlayTypes = ModTypeFactory.MergeOverlays(OverlayTypes.GetTypes(), manifests, modTypeWarnings);
             foreach (string warning in modTypeWarnings) CoreDiagnostics.Report("Mod manifest", warning);
             technoTypes = infantryTypes.Cast<ITechnoType>().Concat(unitTypes.Cast<ITechnoType>()).ToList();
@@ -4535,6 +4539,8 @@ namespace MobiusEditor.RedAlert
 
         /// <summary>A mod's co-op mission is a multiplayer map run by its triggers, which may use the player start waypoints for anything.</summary>
         public bool IsCoopMission => GetExtraValue("Basic", "IsCoopMode") is string coop && coop.Length > 0 && "YT1".Contains(char.ToUpperInvariant(coop[0]));
+
+        public IReadOnlyList<ManifestHouseSwitch> HouseSwitches { get; private set; } = Array.Empty<ManifestHouseSwitch>();
 
         public IEnumerable<Model.House> CoopSeats => Map.Houses.Where(h => h.Enabled && h.Type.Name.StartsWith("Multi", StringComparison.OrdinalIgnoreCase));
 

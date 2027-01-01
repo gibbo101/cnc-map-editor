@@ -98,6 +98,7 @@
                 <NumericUpDown Grid.Row="7" Grid.Column="1" Name="MaxVesselNud" Margin="0,2" FormatString="0" Minimum="0" Maximum="2147483647" />
               </Grid>
               <CheckBox Name="PlayerControlCheck" Content="Player controls this house" />
+              <StackPanel Name="SwitchesPanel" />
               <TextBlock Text="Allies" FontWeight="Bold" Margin="0,6,0,0" />
               <StackPanel Name="AlliesPanel" />
             </StackPanel>

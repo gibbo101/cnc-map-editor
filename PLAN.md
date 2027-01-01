@@ -279,7 +279,10 @@ would only tempt the native editor to slip. Not part of the plan.
   Handing a mission to co-op players uses the same code.
 - TD's campaign AI earns 708 credits for each bail where a player earns 25, by a slip in EA's sum that the Remaster
   kept (`DriveClass::Offload_Tiberium_Bail`). TF pays both alike (`TF_Bank_Bail`), and no rule or trigger can
-  change that for one house. A map can only give the AI more starting Credits.
+  change that for one house. Without `HarvestBoost` a map can only give the AI more starting Credits.
+- A mod adds yes/no settings to a house with `house_switches` in its `mapeditor.json`; the Houses tab shows a tick box for
+  each (`HouseSwitch`). `HarvestBoost` is the first, for TF: 0.10.3 is released together with the TF version that reads it
+  and declares it. OCC may want neutral keys later; they need no change here.
 - Settings… has a Co-op tab (`CoopSettings`) and a Rules tab. Saving a co-op map warns of a missing
   start, win or lose, and its `.json` lists one start per player.
 - Maps can be put together (experimental): `MapStitch` adds a TD or RA map's playable area to an open
